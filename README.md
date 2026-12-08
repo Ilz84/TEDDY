@@ -86,6 +86,8 @@ python start.py brain
 ## Лицензии и автор
 
 - Код: [MIT](LICENSE). Контент: CC BY-SA 4.0 (см. [NOTICE](NOTICE)).
+- Бренд и правила использования имени: [BRAND.md](BRAND.md).
+- Предварительная проверка названия и аналоги: [docs/trademark-check.md](docs/trademark-check.md).
 - Автор: Илья Сергеевич Химин (`Ilz84`).
 - Как цитировать: [CITATION.cff](CITATION.cff).
 - Приватность: [PRIVACY.md](PRIVACY.md).
