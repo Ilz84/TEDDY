@@ -1,0 +1,168 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540" viewBox="0 0 960 540" role="img" font-family="monospace">
+  <title>TEDDY — терминальный питомец: стадии baby, teen, cryptic</title>
+  <desc>Скриншот терминала с диалогом «привет» и ASCII-медведем Тедди на трёх стадиях роста: детёныш, подросток, странный.</desc>
+  <defs>
+    <radialGradient id="glow-aura" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#ffe9c9" stop-opacity="0.14"/><stop offset="60%" stop-color="#ffe9c9" stop-opacity="0.05"/><stop offset="100%" stop-color="#ffe9c9" stop-opacity="0"/></radialGradient>
+    <radialGradient id="glow-cyan" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#7bd8de" stop-opacity="0.10"/><stop offset="100%" stop-color="#7bd8de" stop-opacity="0"/></radialGradient>
+    <pattern id="grid" width="28" height="28" patternUnits="userSpaceOnUse"><path d="M 28 0 L 0 0 0 28" fill="none" stroke="#e8c79e" stroke-opacity="0.045" stroke-width="1"/></pattern>
+    <filter id="win-shadow" x="-10%" y="-10%" width="120%" height="130%"><feDropShadow dx="0" dy="12" stdDeviation="20" flood-color="#000000" flood-opacity="0.5"/></filter>
+  </defs>
+  <rect width="960" height="540" fill="#0f0c09"/>
+  <rect width="960" height="540" fill="url(#grid)"/>
+  <ellipse cx="770" cy="-40" rx="430" ry="230" fill="url(#glow-aura)"/>
+  <ellipse cx="60" cy="540" rx="380" ry="200" fill="url(#glow-cyan)"/>
+  <rect x="56" y="44" width="848" height="452" rx="14" fill="#17120d" stroke="#2e2419" stroke-width="1.5" filter="url(#win-shadow)"/>
+  <rect x="56" y="44" width="848" height="452" rx="14" fill="url(#grid)" opacity="0.5"/>
+  <path d="M 56 86 H 904" stroke="#2e2419" stroke-width="1.5"/>
+  <circle cx="90" cy="65.0" r="6.5" fill="#e25b64"/>
+  <circle cx="112" cy="65.0" r="6.5" fill="#b98a5e"/>
+  <circle cx="134" cy="65.0" r="6.5" fill="#7bd8de"/>
+  <text x="480.0" y="70.0" text-anchor="middle" font-size="14" fill="#b98a5e">TEDDY · python3 start.py</text>
+  <text x="86" y="122" font-size="16"><tspan fill="#8c8c8c">$ python3 start.py</tspan></text>
+  <text x="86" y="154" font-size="17"><tspan fill="#7bd8de">&gt;</tspan><tspan dx="8" fill="#ffe9c9">привет</tspan><tspan dx="10" fill="#7bd8de">▌</tspan></text>
+  <path d="M 86 178 H 874" stroke="#2e2419" stroke-width="1" stroke-opacity="0.8"/>
+  <ellipse cx="282" cy="270" rx="215" ry="120" fill="url(#glow-aura)"/>
+  <g font-size="26" xml:space="preserve">
+    <text x="186.0" y="220.3" fill="#67e8f9">✧</text>
+    <text x="202.0" y="220.3" fill="#6e4a32">(</text>
+    <text x="218.0" y="220.3" fill="#6e4a32">)</text>
+    <text x="234.0" y="220.3" fill="#e8c79e">▔</text>
+    <text x="250.0" y="220.3" fill="#e8c79e">▔</text>
+    <text x="266.0" y="220.3" fill="#e8c79e">▔</text>
+    <text x="282.0" y="220.3" fill="#e8c79e">▔</text>
+    <text x="298.0" y="220.3" fill="#e8c79e">▔</text>
+    <text x="314.0" y="220.3" fill="#e8c79e">▔</text>
+    <text x="330.0" y="220.3" fill="#6e4a32">(</text>
+    <text x="346.0" y="220.3" fill="#6e4a32">)</text>
+    <text x="362.0" y="220.3" fill="#67e8f9">✧</text>
+    <text x="202.0" y="250.3" fill="#6e4a32">(</text>
+    <text x="234.0" y="250.3" fill="#7a5c3e">◉</text>
+    <text x="266.0" y="250.3" fill="#b98a5e">▓</text>
+    <text x="282.0" y="250.3" fill="#b98a5e">▓</text>
+    <text x="314.0" y="250.3" fill="#7a5c3e">◉</text>
+    <text x="346.0" y="250.3" fill="#6e4a32">)</text>
+    <text x="202.0" y="280.3" fill="#6e4a32">(</text>
+    <text x="266.0" y="280.3" fill="#6e4a32">ω</text>
+    <text x="346.0" y="280.3" fill="#6e4a32">)</text>
+    <text x="218.0" y="310.3" fill="#6e4a32">'</text>
+    <text x="234.0" y="310.3" fill="#b98a5e">▂</text>
+    <text x="250.0" y="310.3" fill="#b98a5e">▂</text>
+    <text x="266.0" y="310.3" fill="#b98a5e">▂</text>
+    <text x="282.0" y="310.3" fill="#b98a5e">▂</text>
+    <text x="298.0" y="310.3" fill="#b98a5e">▂</text>
+    <text x="314.0" y="310.3" fill="#b98a5e">▂</text>
+    <text x="330.0" y="310.3" fill="#6e4a32">'</text>
+    <text x="250.0" y="340.3" fill="#8c8c8c">░</text>
+    <text x="266.0" y="340.3" fill="#8c8c8c">░</text>
+    <text x="282.0" y="340.3" fill="#8c8c8c">░</text>
+    <text x="298.0" y="340.3" fill="#8c8c8c">░</text>
+    <text x="314.0" y="340.3" fill="#8c8c8c">░</text>
+    </g>
+  <text x="282" y="376" text-anchor="middle" font-size="17" fill="#b98a5e">мишка Тедди (детёныш)</text>
+  <text x="282" y="402" text-anchor="middle" font-size="16"><tspan fill="#8c8c8c">стадия: </tspan><tspan fill="#e8c79e">детёныш</tspan><tspan fill="#b98a5e"> · уровни 0–2</tspan></text>
+  <path d="M 446 192 V 462" stroke="#2e2419" stroke-width="1"/>
+  <ellipse cx="560" cy="280.0" rx="110" ry="85" fill="url(#glow-aura)"/>
+  <g font-size="14" xml:space="preserve">
+    <text x="515.0" y="222.9" fill="#6e4a32">(</text>
+    <text x="524.0" y="222.9" fill="#6e4a32">)</text>
+    <text x="533.0" y="222.9" fill="#e8c79e">▔</text>
+    <text x="542.0" y="222.9" fill="#e8c79e">▔</text>
+    <text x="551.0" y="222.9" fill="#e8c79e">▔</text>
+    <text x="560.0" y="222.9" fill="#e8c79e">▔</text>
+    <text x="569.0" y="222.9" fill="#e8c79e">▔</text>
+    <text x="578.0" y="222.9" fill="#e8c79e">▔</text>
+    <text x="587.0" y="222.9" fill="#6e4a32">(</text>
+    <text x="596.0" y="222.9" fill="#6e4a32">)</text>
+    <text x="515.0" y="239.9" fill="#6e4a32">(</text>
+    <text x="533.0" y="239.9" fill="#7a5c3e">◉</text>
+    <text x="551.0" y="239.9" fill="#b98a5e">▓</text>
+    <text x="560.0" y="239.9" fill="#b98a5e">▓</text>
+    <text x="578.0" y="239.9" fill="#7a5c3e">◉</text>
+    <text x="596.0" y="239.9" fill="#6e4a32">)</text>
+    <text x="515.0" y="256.9" fill="#6e4a32">(</text>
+    <text x="551.0" y="256.9" fill="#6e4a32">ω</text>
+    <text x="596.0" y="256.9" fill="#6e4a32">)</text>
+    <text x="524.0" y="273.9" fill="#6e4a32">'</text>
+    <text x="533.0" y="273.9" fill="#b98a5e">▂</text>
+    <text x="542.0" y="273.9" fill="#b98a5e">▂</text>
+    <text x="551.0" y="273.9" fill="#b98a5e">▂</text>
+    <text x="560.0" y="273.9" fill="#b98a5e">▂</text>
+    <text x="569.0" y="273.9" fill="#b98a5e">▂</text>
+    <text x="578.0" y="273.9" fill="#b98a5e">▂</text>
+    <text x="587.0" y="273.9" fill="#6e4a32">'</text>
+    <text x="524.0" y="290.9" fill="#e25b64">▛</text>
+    <text x="533.0" y="290.9" fill="#e25b64">▀</text>
+    <text x="542.0" y="290.9" fill="#e25b64">▀</text>
+    <text x="551.0" y="290.9" fill="#e25b64">▀</text>
+    <text x="560.0" y="290.9" fill="#e25b64">▀</text>
+    <text x="569.0" y="290.9" fill="#e25b64">▀</text>
+    <text x="578.0" y="290.9" fill="#e25b64">▜</text>
+    <text x="515.0" y="307.9" fill="#e8c79e">▐</text>
+    <text x="524.0" y="307.9" fill="#e8c79e">█</text>
+    <text x="533.0" y="307.9" fill="#b98a5e">▓</text>
+    <text x="542.0" y="307.9" fill="#b98a5e">▓</text>
+    <text x="551.0" y="307.9" fill="#b98a5e">▓</text>
+    <text x="560.0" y="307.9" fill="#b98a5e">▓</text>
+    <text x="569.0" y="307.9" fill="#b98a5e">▓</text>
+    <text x="578.0" y="307.9" fill="#b98a5e">▓</text>
+    <text x="587.0" y="307.9" fill="#e8c79e">█</text>
+    <text x="596.0" y="307.9" fill="#e8c79e">▌</text>
+    <text x="515.0" y="324.9" fill="#b98a5e">▙</text>
+    <text x="524.0" y="324.9" fill="#b98a5e">▄</text>
+    <text x="533.0" y="324.9" fill="#b98a5e">▄</text>
+    <text x="542.0" y="324.9" fill="#b98a5e">▄</text>
+    <text x="551.0" y="324.9" fill="#b98a5e">▄</text>
+    <text x="560.0" y="324.9" fill="#b98a5e">▄</text>
+    <text x="569.0" y="324.9" fill="#b98a5e">▄</text>
+    <text x="578.0" y="324.9" fill="#b98a5e">▄</text>
+    <text x="587.0" y="324.9" fill="#b98a5e">▟</text>
+    <text x="533.0" y="341.9" fill="#8c8c8c">░</text>
+    <text x="542.0" y="341.9" fill="#8c8c8c">░</text>
+    <text x="551.0" y="341.9" fill="#8c8c8c">░</text>
+    <text x="560.0" y="341.9" fill="#8c8c8c">░</text>
+    <text x="569.0" y="341.9" fill="#8c8c8c">░</text>
+    <text x="578.0" y="341.9" fill="#8c8c8c">░</text>
+    <text x="587.0" y="341.9" fill="#8c8c8c">░</text>
+    </g>
+  <text x="560" y="376" text-anchor="middle" font-size="14" fill="#b98a5e">подросток · уровни 3–5</text>
+  <ellipse cx="756" cy="271.5" rx="110" ry="85" fill="url(#glow-aura)"/>
+  <g font-size="14" xml:space="preserve">
+    <text x="715.5" y="222.9" fill="#584a78">.</text>
+    <text x="724.5" y="222.9" fill="#584a78">─</text>
+    <text x="733.5" y="222.9" fill="#584a78">─</text>
+    <text x="742.5" y="222.9" fill="#584a78">─</text>
+    <text x="751.5" y="222.9" fill="#584a78">─</text>
+    <text x="760.5" y="222.9" fill="#584a78">─</text>
+    <text x="769.5" y="222.9" fill="#584a78">.</text>
+    <text x="706.5" y="239.9" fill="#584a78">(</text>
+    <text x="715.5" y="239.9" fill="#5e5286">◉</text>
+    <text x="733.5" y="239.9" fill="#9ff0d2">◉</text>
+    <text x="751.5" y="239.9" fill="#5e5286">◉</text>
+    <text x="769.5" y="239.9" fill="#584a78">)</text>
+    <text x="715.5" y="256.9" fill="#584a78">(</text>
+    <text x="742.5" y="256.9" fill="#584a78">ω</text>
+    <text x="769.5" y="256.9" fill="#584a78">)</text>
+    <text x="715.5" y="273.9" fill="#a79bc8">⌒</text>
+    <text x="724.5" y="273.9" fill="#a79bc8">⌒</text>
+    <text x="733.5" y="273.9" fill="#a79bc8">⌒</text>
+    <text x="742.5" y="273.9" fill="#a79bc8">⌒</text>
+    <text x="751.5" y="273.9" fill="#a79bc8">⌒</text>
+    <text x="760.5" y="273.9" fill="#a79bc8">⌒</text>
+    <text x="769.5" y="273.9" fill="#a79bc8">⌒</text>
+    <text x="724.5" y="290.9" fill="#584a78">˙</text>
+    <text x="778.5" y="290.9" fill="#584a78">˙</text>
+    <text x="706.5" y="324.9" fill="#4a4458">░</text>
+    <text x="715.5" y="324.9" fill="#4a4458">░</text>
+    <text x="724.5" y="324.9" fill="#4a4458">░</text>
+    <text x="733.5" y="324.9" fill="#4a4458">░</text>
+    <text x="742.5" y="324.9" fill="#4a4458">░</text>
+    <text x="751.5" y="324.9" fill="#4a4458">░</text>
+    <text x="760.5" y="324.9" fill="#4a4458">░</text>
+    <text x="769.5" y="324.9" fill="#4a4458">░</text>
+    <text x="778.5" y="324.9" fill="#4a4458">░</text>
+    <text x="787.5" y="324.9" fill="#4a4458">░</text>
+    <text x="796.5" y="324.9" fill="#4a4458">░</text>
+    </g>
+  <text x="756" y="376" text-anchor="middle" font-size="14" fill="#b98a5e">странный · уровни 6+</text>
+  <text x="658" y="434" text-anchor="middle" font-size="14" fill="#6e4a32" opacity="0.9">Тедди растёт вместе с тобой · уровни 0–9</text>
+</svg>
