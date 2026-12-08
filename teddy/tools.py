@@ -316,10 +316,27 @@ class Toolbox:
             return "пользователь"
 
         if program in ("ls", "dir"):
-            target = args[0] if args else "."
-            return self.list_files(target)
+            if any(arg.startswith("-") for arg in args):
+                return (
+                    "Тедди понимает ls и dir без флагов. "
+                    "Напиши: ls или ls папка."
+                )
+            targets = args if args else ["."]
+            blocks: list[str] = []
+            for name in targets:
+                listing = self.list_files(name)
+                if len(targets) > 1:
+                    blocks.append(f"{self._display(self._safe_path(name))}:\n{listing}")
+                else:
+                    blocks.append(listing)
+            return "\n\n".join(blocks)
 
         if program in ("cat", "type"):
+            if any(arg.startswith("-") for arg in args):
+                return (
+                    "Тедди понимает cat и type без флагов. "
+                    "Напиши: cat файл или cat файл1 файл2."
+                )
             if not args:
                 return _friendly_error("укажи файл после команды cat или type.")
             chunks: list[str] = []

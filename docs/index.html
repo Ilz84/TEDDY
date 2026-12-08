@@ -395,12 +395,12 @@ footer.site a { color: var(--cyan); }
   } else {
     var stage = 0, frame = 1; // кадр 0 уже отрисован в разметке
     var timer = window.setInterval(function () {
+      showFrame(stage, frame);
       frame = frame + 1;
       if (frame >= STAGES[stage].frames.length) {
         frame = 0;
         stage = (stage + 1) % STAGES.length;
       }
-      showFrame(stage, frame);
     }, FRAME_MS);
     window.addEventListener("beforeunload", function () { window.clearInterval(timer); });
   }

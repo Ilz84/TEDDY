@@ -87,13 +87,13 @@ jobs:
 
       - name: Самопроверка через start.bat
         shell: cmd
-        run: start.bat --selftest
+        run: start.bat --selftest < NUL
 
       - name: Ветка «Python не найден» даёт код 1
         shell: cmd
         run: |
           set PATH=%SystemRoot%\system32;%SystemRoot%
-          call start.bat --selftest
+          call start.bat --selftest < NUL
           if %ERRORLEVEL% EQU 0 (
             echo ОШИБКА: ожидали код 1 без Python в PATH, получили 0.
             exit /b 1

@@ -285,7 +285,8 @@ def _apply_fixes(root: Path) -> int:
             pass
         broken.append(name)
 
-    for name in broken:
+    fixed: list[str] = []
+    for name in tuple(broken):
         path = root / f"{name}.json"
         try:
             backup = path.with_suffix(".json.bak")
@@ -293,11 +294,12 @@ def _apply_fixes(root: Path) -> int:
             print(f"FIXED — {name}.json уехал в {backup.name}, создам заново")
         except OSError as exc:
             print(f"Ой: не получилось забэкапить {name}.json ({exc})")
-            broken.remove(name)
+            continue  # файл не тронут — не пересоздаём его без бэкапа
+        fixed.append(name)
 
-    if broken:
-        _recreate_defaults(root, broken)
-    return len(broken)
+    if fixed:
+        _recreate_defaults(root, fixed)
+    return len(fixed)
 
 
 def _recreate_defaults(root: Path, names: list[str]) -> None:
@@ -319,8 +321,6 @@ def _recreate_defaults(root: Path, names: list[str]) -> None:
 
 def run_doctor(root: Path, fix: bool = False) -> int:
     """Прогнать все проверки и вернуть exit-код (0 — всё готово к игре)."""
-    from teddy import ui
-
     print("Диагностика TEDDY")
     print("------------------")
 
@@ -367,6 +367,4 @@ def run_doctor(root: Path, fix: bool = False) -> int:
         "python start.py doctor --fix — он починит файлы сам. "
         "Если не помогло — покажи взрослому этот текст целиком."
     )
-    if not ui._colors_enabled():
-        return 1
     return 1

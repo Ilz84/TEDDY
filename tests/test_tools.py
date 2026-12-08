@@ -64,6 +64,36 @@ class CommandAliasesTest(unittest.TestCase):
                     self.toolbox.run_command(f"{command} a.txt"), "содержимое"
                 )
 
+    def test_ls_and_dir_with_multiple_folders(self) -> None:
+        docs = self.root / "docs"
+        assets = self.root / "assets"
+        docs.mkdir()
+        assets.mkdir()
+        (docs / "guide.txt").write_text("документ", encoding="utf-8")
+        (assets / "logo.txt").write_text("картинка", encoding="utf-8")
+
+        for command in ("ls", "dir"):
+            with self.subTest(command=command):
+                result = self.toolbox.run_command(f"{command} docs assets")
+                self.assertIn("guide.txt", result)
+                self.assertIn("logo.txt", result)
+                self.assertIn("docs:", result)
+                self.assertIn("assets:", result)
+
+    def test_ls_and_dir_flags_show_hint(self) -> None:
+        for command in ("ls -la", "dir -a", "ls -l"):
+            with self.subTest(command=command):
+                result = self.toolbox.run_command(command)
+                self.assertIn("без флагов", result)
+                self.assertFalse(result.startswith("Ошибка:"))
+
+    def test_cat_and_type_flags_show_hint(self) -> None:
+        for command in ("cat -n a.txt", "type -n a.txt"):
+            with self.subTest(command=command):
+                result = self.toolbox.run_command(command)
+                self.assertIn("без флагов", result)
+                self.assertFalse(result.startswith("Ошибка:"))
+
     def test_path_with_spaces_and_cyrillic(self) -> None:
         folder = self.root / "папка с пробелами"
         folder.mkdir()
