@@ -1,0 +1,16 @@
+# Личные данные и настройки (не выкладывать)
+config.json
+memory.json
+state.json
+teddy_home/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# ОС и редакторы
+.DS_Store
+Thumbs.db
+*.log

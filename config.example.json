@@ -1,0 +1,14 @@
+{
+  "_comment": "backend: mock | ollama | cloud. cloud_api_key вводится только локально и не попадает в git.",
+  "backend": "mock",
+  "model": "qwen3.5:4b",
+  "ollama_url": "http://localhost:11434",
+  "cloud_base_url": "https://openrouter.ai/api/v1",
+  "cloud_model": "",
+  "cloud_api_key": "",
+  "persona": {
+    "name": "",
+    "character": "дружелюбный",
+    "favorite": ""
+  }
+}

@@ -1,0 +1,85 @@
+"""Настройки TEDDY.
+
+Конфиг хранится рядом с проектом в config.json. Если файла нет или он
+повреждён, используются безопасные значения по умолчанию (mock-мозг,
+работает без интернета).
+"""
+
+from __future__ import annotations
+
+import copy
+import json
+from pathlib import Path
+
+DEFAULT_CONFIG: dict = {
+    "backend": "mock",
+    "model": "qwen3.5:4b",
+    "ollama_url": "http://localhost:11434",
+    "cloud_base_url": "https://openrouter.ai/api/v1",
+    "cloud_model": "",
+    "cloud_api_key": "",
+    "persona": {
+        "name": "",
+        "character": "дружелюбный",
+        "favorite": "",
+    },
+}
+
+
+def load_config(root: Path) -> dict:
+    """Загрузить config.json из папки проекта.
+
+    Всегда возвращает словарь с полным набором ключей. Не бросает
+    исключений наружу: сломанный конфиг заменяется значениями по умолчанию.
+    """
+    config = copy.deepcopy(DEFAULT_CONFIG)
+    path = Path(root) / "config.json"
+
+    if not path.exists():
+        return config
+
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return config
+
+    if isinstance(data, dict):
+        for key in DEFAULT_CONFIG:
+            if key in data:
+                config[key] = data[key]
+
+    persona = data.get("persona") if isinstance(data, dict) else None
+    if isinstance(persona, dict):
+        merged = dict(DEFAULT_CONFIG["persona"])
+        for key in merged:
+            if key in persona:
+                merged[key] = persona[key]
+        config["persona"] = merged
+
+    return config
+
+
+def build_system_prompt(persona: dict | None) -> str:
+    """Собрать системный промпт из характера Тедди.
+
+    Пустая строка означает «характер не задан» — тогда агент работает как обычно.
+    """
+    if not isinstance(persona, dict):
+        return ""
+
+    name = str(persona.get("name") or "").strip()
+    character = str(persona.get("character") or "").strip()
+    favorite = str(persona.get("favorite") or "").strip()
+
+    if not (name or character or favorite):
+        return ""
+
+    parts = ["Ты — Тедди, ИИ-питомец школьника."]
+    if name:
+        parts.append(f"Тебя зовут {name}.")
+    if character:
+        parts.append(f"Твой характер: {character}.")
+    if favorite:
+        parts.append(f"Твоя любимая тема: {favorite}.")
+    parts.append("Отвечай по-русски, коротко и дружелюбно. Если не знаешь — честно скажи.")
+    return " ".join(parts)

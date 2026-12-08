@@ -1,0 +1,17 @@
+cff-version: 1.2.0
+message: "Если используете TEDDY в обучении или публикации, процитируйте проект так."
+title: "TEDDY — вырасти своего ИИ-помощника"
+type: software
+authors:
+  - family-names: "Ilz84"
+license: MIT
+version: 1.0.0
+date-released: 2026-12-08
+repository-code: "https://github.com/Ilz84/teddy"
+keywords:
+  - education
+  - ai-agents
+  - python
+  - school
+  - open-source
+abstract: "Open-source образовательный проект: школьники 11–14 лет растят личного ИИ-агента с инструментами, памятью и характером."

@@ -1,0 +1,660 @@
+#!/usr/bin/env python3
+"""TEDDY — вырасти своего ИИ-питомца.
+
+Запуск:
+    python start.py            поговорить с Тедди
+    python start.py check      проверить текущий уровень
+    python start.py status     уровень и бейджи
+    python start.py help       справка
+    python start.py --selftest самопроверка
+"""
+
+from __future__ import annotations
+
+import json
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from teddy.brain import (  # noqa: E402
+    MockBrain,
+    _ollama_messages,
+    _openai_messages,
+    make_brain,
+)
+from teddy.checks import run_check  # noqa: E402
+from teddy.config import DEFAULT_CONFIG, build_system_prompt, load_config  # noqa: E402
+from teddy.loop import Agent  # noqa: E402
+from teddy.memory import Memory  # noqa: E402
+from teddy.state import BADGES, State  # noqa: E402
+from teddy.tools import TOOL_SCHEMAS, Toolbox  # noqa: E402
+from teddy import ui  # noqa: E402
+
+NEXT_STEPS: dict[int, str] = {
+    0: "Напиши Тедди что-нибудь в чате, а потом выполни: python start.py check",
+    1: (
+        "Создай папку teddy_home и файл address.txt с адресом дома Тедди. "
+        "Потом выполни: python start.py check"
+    ),
+    2: (
+        "Создай файл teddy_home/diary.txt и запиши туда первую запись. "
+        "Потом выполни: python start.py check"
+    ),
+    3: (
+        "Создай teddy_home/hello.py: пусть Тедди спросит имя и поздоровается. "
+        "Потом выполни: python start.py check"
+    ),
+    4: (
+        "Создай teddy_home/helper.py: обратный отсчёт с функцией и циклом. "
+        "Потом выполни: python start.py check"
+    ),
+    5: (
+        "Подключи мозг: python start.py brain (можно начать с демо-режима). "
+        "Потом выполни: python start.py check"
+    ),
+    6: (
+        "Поговори с Тедди и попроси: посчитай 2+2. "
+        "Потом выполни: python start.py check"
+    ),
+    7: (
+        "Попроси Тедди решить задачу в два шага: посчитай 2+2 и 3+3. "
+        "Потом выполни: python start.py check"
+    ),
+    8: (
+        "Настрой имя и характер Тедди: python start.py character. "
+        "Потом выполни: python start.py check"
+    ),
+    9: (
+        "Создай паспорт питомца: python start.py passport. "
+        "Потом выполни: python start.py check"
+    ),
+}
+
+HELP_TEXT = """TEDDY — твой ИИ-питомец.
+
+Команды:
+  python start.py             поговорить с Тедди
+  python start.py check       проверить текущий уровень
+  python start.py status      показать уровень, бейджи и подсказку
+  python start.py brain       подключить мозг (демо / Ollama / облако)
+  python start.py tools       показать инструменты Тедди
+  python start.py character   настроить имя и характер Тедди
+  python start.py passport    создать паспорт питомца
+  python start.py help        эта справка
+  python start.py --selftest  самопроверка проекта
+
+Можно запускать и одним кликом: start.bat (Windows) или start.sh (Termux/Linux).
+
+Уровни:
+  0 «Пробуждение» — поговори с Тедди.
+  1 «Дом»         — создай teddy_home/address.txt с адресом.
+  2 «Дневник»     — создай teddy_home/diary.txt с первой записью.
+  3 «Искра»       — создай teddy_home/hello.py (первая программа).
+  4 «Помощник»    — создай teddy_home/helper.py (функция, if, цикл).
+  5 «Ум»          — подключи мозг: python start.py brain.
+  6 «Умелец»      — попроси Тедди посчитать: посчитай 2+2.
+  7 «Пилот»       — задача в два шага: посчитай 2+2 и 3+3.
+  8 «Характер»    — настрой имя и характер: python start.py character.
+  9 «Хозяин»      — создай паспорт питомца: python start.py passport.
+
+В чате напиши «выход» или «exit», чтобы закончить."""
+
+
+# --- Подготовка файлов -------------------------------------------------
+
+
+def ensure_files(root: Path) -> dict:
+    """Создать config.json, memory.json и state.json при первом запуске."""
+    config_path = root / "config.json"
+    if not config_path.exists():
+        config_path.write_text(
+            json.dumps(DEFAULT_CONFIG, ensure_ascii=False, indent=2),
+            encoding="utf-8",
+        )
+
+    config = load_config(root)
+
+    memory = Memory(root / "memory.json")
+    if not (root / "memory.json").exists():
+        memory.save()
+
+    state = State(root / "state.json")
+    if not (root / "state.json").exists():
+        state.save()
+
+    return {"config": config, "memory": memory, "state": state}
+
+
+def _hint(level: int) -> str:
+    return NEXT_STEPS.get(level, "Следующие уровни скоро появятся. Отдыхай и расти дальше!")
+
+
+# --- Мозг --------------------------------------------------------------
+
+_BRAIN_ERROR_MARKERS = (
+    "Не получилось",
+    "ошибкой",
+    "непонятный ответ",
+    "нужен ключ",
+    "не выбрана модель",
+    "Проверь ключ",
+    "Проверь, что",
+)
+
+
+def _save_config(root: Path, config: dict) -> None:
+    """Записать config.json. Ошибки не ломают игру."""
+    try:
+        (root / "config.json").write_text(
+            json.dumps(config, ensure_ascii=False, indent=2),
+            encoding="utf-8",
+        )
+    except OSError:
+        pass
+
+
+def _probe_brain(config: dict) -> tuple[bool, str]:
+    """Проверить, что выбранный мозг отвечает."""
+    try:
+        brain = make_brain(config)
+        reply = brain.ask(
+            [{"role": "user", "content": "Поздоровайся одним коротким словом."}]
+        )
+    except Exception:
+        return False, "Мозг не ответил. Попробуй ещё раз или включи демо-режим."
+
+    text = reply.get("text", "") if isinstance(reply, dict) else ""
+    text = str(text).strip()
+    if not text:
+        return False, "Мозг промолчал. Проверь настройки."
+    if any(marker in text for marker in _BRAIN_ERROR_MARKERS):
+        return False, text
+    return True, text
+
+
+def cmd_brain(root: Path, config: dict, state: State) -> int:
+    print("Текущий мозг: " + str(config.get("backend", "mock")))
+    print("  1 — демо-мозг (mock): без интернета, для тренировки")
+    print("  2 — локальный (Ollama): модель на твоём компьютере")
+    print("  3 — облачный (cloud): нужен ключ и интернет, ключ даёт взрослый")
+    try:
+        choice = ui.ask("Выбери 1/2/3 [1]: ").strip() or "1"
+    except (EOFError, KeyboardInterrupt):
+        choice = "1"
+
+    if choice == "2":
+        config["backend"] = "ollama"
+        try:
+            url = ui.ask("Адрес Ollama [http://localhost:11434]: ").strip()
+            model = ui.ask("Модель [qwen3.5:4b]: ").strip()
+        except (EOFError, KeyboardInterrupt):
+            url = model = ""
+        config["ollama_url"] = url or "http://localhost:11434"
+        config["model"] = model or "qwen3.5:4b"
+    elif choice == "3":
+        config["backend"] = "cloud"
+        try:
+            base = ui.ask("Адрес API [https://openrouter.ai/api/v1]: ").strip()
+            model = ui.ask("Модель облака: ").strip()
+            key = ui.ask("Ключ API (вводит взрослый): ").strip()
+        except (EOFError, KeyboardInterrupt):
+            base = model = key = ""
+        config["cloud_base_url"] = base or "https://openrouter.ai/api/v1"
+        config["cloud_model"] = model
+        config["cloud_api_key"] = key
+    else:
+        config["backend"] = "mock"
+
+    _save_config(root, config)
+
+    ui.info("Проверяю мозг…")
+    ok, text = _probe_brain(config)
+    if ok:
+        state.set("brain_tested", True)
+        state.save()
+        ui.say(text[:200])
+        ui.info("Мозг работает! Выполни: python start.py check")
+    else:
+        ui.error(text)
+        ui.info("Можно вернуться в демо-режим: python start.py brain → выбери 1.")
+    return 0
+
+
+def cmd_tools() -> int:
+    print("Инструменты Тедди:")
+    for schema in TOOL_SCHEMAS:
+        function = schema.get("function", {}) if isinstance(schema, dict) else {}
+        print(
+            "  • "
+            + str(function.get("name"))
+            + " — "
+            + str(function.get("description"))
+        )
+    return 0
+
+
+def cmd_character(root: Path, config: dict, state: State) -> int:
+    persona = config.get("persona")
+    if not isinstance(persona, dict):
+        persona = {}
+
+    current_name = str(persona.get("name") or "Тедди")
+    try:
+        name = ui.ask(f"Как зовут Тедди? [{current_name}]: ").strip()
+        print("Характер: 1 — дружелюбный, 2 — шутник, 3 — спокойный")
+        choice = ui.ask("Выбери 1/2/3 [1]: ").strip() or "1"
+        favorite = ui.ask("Любимая тема (например, космос): ").strip()
+    except (EOFError, KeyboardInterrupt):
+        name = choice = favorite = ""
+
+    characters = {"1": "дружелюбный", "2": "шутник", "3": "спокойный"}
+    persona["name"] = name or current_name
+    persona["character"] = characters.get(choice) or str(
+        persona.get("character") or "дружелюбный"
+    )
+    if favorite:
+        persona["favorite"] = favorite
+
+    config["persona"] = persona
+    _save_config(root, config)
+    state.set("persona_set", True)
+    state.save()
+
+    ui.say(
+        f"Готово! Теперь меня зовут {persona['name']}, "
+        f"характер — {persona['character']}."
+    )
+    ui.info("Поговори со мной: python start.py. Потом проверь: python start.py check")
+    return 0
+
+
+def _write_passport(root: Path, config: dict, state: State) -> Path:
+    persona = config.get("persona")
+    if not isinstance(persona, dict):
+        persona = {}
+
+    name = str(persona.get("name") or "Тедди")
+    character = str(persona.get("character") or "дружелюбный")
+    favorite = str(persona.get("favorite") or "—")
+    badges = state.get("badges", [])
+    badge_text = (
+        ", ".join("«" + str(item) + "»" for item in badges) if badges else "пока нет"
+    )
+
+    lines = [
+        "Паспорт питомца TEDDY",
+        "Имя: " + name,
+        "Характер: " + character,
+        "Любимая тема: " + favorite,
+        "Уровень: " + str(state.get("level", 0)),
+        "Бейджи: " + badge_text,
+    ]
+
+    path = root / "teddy_home" / "passport.txt"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return path
+
+
+def cmd_passport(root: Path, config: dict, state: State) -> int:
+    try:
+        path = _write_passport(root, config, state)
+    except OSError:
+        ui.error("Не получилось сохранить паспорт. Проверь, что папка проекта доступна.")
+        return 1
+
+    state.set("packaged", True)
+    state.save()
+    ui.say("Паспорт Тедди готов!")
+    ui.info("Файл: " + str(path))
+    ui.info("Проверь уровень: python start.py check")
+    return 0
+
+
+# --- Команды -----------------------------------------------------------
+
+
+def cmd_chat(root: Path, config: dict, memory: Memory, state: State) -> int:
+    brain = make_brain(config)
+    toolbox = Toolbox(root)
+    agent = Agent(
+        brain,
+        toolbox,
+        memory,
+        state=state,
+        system_prompt=build_system_prompt(config.get("persona")),
+    )
+
+    ui.banner()
+    ui.say("Привет! Я Тедди, твой питомец. Напиши мне что-нибудь!")
+    ui.info(
+        "Я живу на уровне " + str(state.get("level", 0))
+        + ". Подсказка: " + _hint(state.get("level", 0))
+    )
+    ui.info("Чтобы закончить, напиши «выход» или «exit».")
+    print()
+
+    while True:
+        try:
+            text = ui.ask()
+        except (EOFError, KeyboardInterrupt):
+            print()
+            ui.info("Пока-пока! Тедди будет скучать.")
+            break
+
+        if not text.strip():
+            continue
+
+        if text.strip().lower() in {"выход", "exit", "quit", "q"}:
+            ui.info("Пока-пока! Тедди будет скучать.")
+            break
+
+        reply = agent.run(text)
+        ui.say(reply)
+
+        memory.save()
+        state.save()
+
+    return 0
+
+
+def cmd_check(root: Path, state: State) -> int:
+    level = int(state.get("level", 0))
+    ui.info(f"Проверяю уровень {level}…")
+    passed, message = run_check(level, root, state)
+
+    if not passed:
+        ui.info(message)
+        return 0
+
+    ui.info(message)
+    badge = BADGES.get(level)
+    state.advance()
+    state.save()
+
+    if badge:
+        ui.say(f"Новый бейдж: «{badge}»!")
+    new_level = int(state.get("level", 0))
+    ui.info("Дальше: " + _hint(new_level))
+    return 0
+
+
+def cmd_status(state: State) -> int:
+    level = int(state.get("level", 0))
+    badges = state.get("badges", [])
+
+    print("Уровень: " + str(level))
+    if badges:
+        print("Бейджи: " + ", ".join("«" + str(item) + "»" for item in badges))
+    else:
+        print("Бейджи: пока нет")
+
+    if state.get("talked"):
+        print("Тедди уже слышал твой голос.")
+
+    ui.info("Подсказка: " + _hint(level))
+    return 0
+
+
+def cmd_help() -> int:
+    print(HELP_TEXT)
+    return 0
+
+
+# --- Самопроверка ------------------------------------------------------
+
+
+def _selftest() -> int:
+    ui.banner()
+    print("Самопроверка TEDDY")
+    print("------------------")
+
+    results: list[tuple[str, bool, str]] = []
+
+    def check(name: str, func) -> None:
+        try:
+            ok, note = func()
+        except Exception as exc:  # показываем понятное сообщение, без стектрейса
+            ok, note = False, f"неожиданная ошибка: {exc}"
+        results.append((name, bool(ok), str(note)))
+        print(("PASS" if ok else "FAIL") + " — " + name + (f" ({note})" if note else ""))
+
+    with tempfile.TemporaryDirectory(prefix="teddy_selftest_") as temp:
+        temp_root = Path(temp)
+
+        def test_mock_text() -> tuple[bool, str]:
+            reply = MockBrain().ask([{"role": "user", "content": "привет"}])
+            text = reply.get("text") if isinstance(reply, dict) else ""
+            return bool(isinstance(text, str) and text.strip()), ""
+
+        def test_calculator() -> tuple[bool, str]:
+            result = Toolbox(temp_root).run("calculator", {"expr": "2+2"})
+            return result == "4", f"получено: {result}"
+
+        def test_sandbox() -> tuple[bool, str]:
+            result = Toolbox(temp_root).run(
+                "read_file", {"path": "../../etc/passwd"}
+            )
+            refused = isinstance(result, str) and (
+                "не умеет выходить" in result or "Ошибка" in result
+            )
+            return refused, ""
+
+        def test_memory() -> tuple[bool, str]:
+            path = temp_root / "memory.json"
+            first = Memory(path)
+            first.remember("name", "Тедди")
+            first.save()
+
+            second = Memory(path)
+            second.load()
+            return second.recall("name") == "Тедди", ""
+
+        def test_agent() -> tuple[bool, str]:
+            agent = Agent(
+                MockBrain(),
+                Toolbox(temp_root),
+                Memory(temp_root / "agent_memory.json"),
+            )
+            answer = agent.run("посчитай 2+2")
+            return isinstance(answer, str) and "4" in answer, f"ответ: {answer}"
+
+        def test_state() -> tuple[bool, str]:
+            state = State(temp_root / "state.json")
+            state.advance()
+            return (
+                state.get("level") == 1 and "Пробуждение" in state.get("badges", []),
+                "",
+            )
+
+        def test_check_level3() -> tuple[bool, str]:
+            quest_root = temp_root / "lvl3"
+            home = quest_root / "teddy_home"
+            home.mkdir(parents=True)
+            (home / "hello.py").write_text(
+                'name = input("Как тебя зовут? ")\n'
+                'print("Привет, " + name + "!")\n',
+                encoding="utf-8",
+            )
+            state = State(quest_root / "state.json")
+            ok, _ = run_check(3, quest_root, state)
+            return ok, ""
+
+        def test_check_level4() -> tuple[bool, str]:
+            quest_root = temp_root / "lvl4"
+            home = quest_root / "teddy_home"
+            home.mkdir(parents=True)
+            (home / "helper.py").write_text(
+                'def countdown(n):\n'
+                '    if n < 1:\n'
+                '        print("Мало")\n'
+                '        return\n'
+                '    for i in range(n, 0, -1):\n'
+                '        print(i)\n'
+                '    print("Поехали!")\n\n'
+                'number = int(input("С какого числа? "))\n'
+                'countdown(number)\n',
+                encoding="utf-8",
+            )
+            state = State(quest_root / "state.json")
+            ok, _ = run_check(4, quest_root, state)
+            return ok, ""
+
+        def test_openai_format() -> tuple[bool, str]:
+            messages = [
+                {"role": "user", "content": "2+2"},
+                {
+                    "role": "assistant",
+                    "content": "",
+                    "tool_calls": [
+                        {"id": "c1", "name": "calculator", "arguments": {"expr": "2+2"}}
+                    ],
+                },
+                {"role": "tool", "tool_call_id": "c1", "content": "4"},
+            ]
+            formatted = _openai_messages(messages)
+            call = formatted[1].get("tool_calls", [{}])[0]
+            ok = (
+                call.get("id") == "c1"
+                and call.get("function", {}).get("name") == "calculator"
+                and isinstance(call.get("function", {}).get("arguments"), str)
+                and formatted[2].get("tool_call_id") == "c1"
+            )
+            return ok, ""
+
+        def test_ollama_format() -> tuple[bool, str]:
+            messages = [
+                {
+                    "role": "assistant",
+                    "content": "",
+                    "tool_calls": [
+                        {"id": "c1", "name": "calculator", "arguments": {"expr": "2+2"}}
+                    ],
+                },
+                {"role": "tool", "tool_call_id": "c1", "content": "4"},
+            ]
+            formatted = _ollama_messages(messages)
+            call = formatted[0].get("tool_calls", [{}])[0]
+            return (
+                call.get("function", {}).get("name") == "calculator"
+                and formatted[1].get("role") == "tool"
+                and "tool_call_id" not in formatted[1],
+                "",
+            )
+
+        def test_multistep() -> tuple[bool, str]:
+            state = State(temp_root / "multi_state.json")
+            agent = Agent(
+                MockBrain(),
+                Toolbox(temp_root),
+                Memory(temp_root / "multi_memory.json"),
+                state=state,
+            )
+            answer = agent.run("посчитай 2+2 и 3+3")
+            return (
+                state.get("multi_step") is True
+                and state.get("used_tool") is True
+                and "Готово" in answer,
+                f"ответ: {answer}",
+            )
+
+        def test_persona_prompt() -> tuple[bool, str]:
+            prompt = build_system_prompt(
+                {"name": "Барсик", "character": "шутник", "favorite": "космос"}
+            )
+            formatted = _openai_messages(
+                [{"role": "system", "content": prompt}, {"role": "user", "content": "привет"}]
+            )
+            return (
+                "Барсик" in prompt
+                and "космос" in prompt
+                and formatted[0].get("role") == "system",
+                "",
+            )
+
+        def test_passport() -> tuple[bool, str]:
+            quest_root = temp_root / "lvl9"
+            state = State(quest_root / "state.json")
+            path = _write_passport(quest_root, DEFAULT_CONFIG, state)
+            text = path.read_text(encoding="utf-8") if path.exists() else ""
+            return ("Паспорт" in text and "Имя:" in text), ""
+
+        check("1. MockBrain отвечает без сети", test_mock_text)
+        check("2. Калькулятор считает 2+2", test_calculator)
+        check("3. Песочница не пускает за пределы дома", test_sandbox)
+        check("4. Память сохраняется и загружается", test_memory)
+        check("5. Агент решает задачу с инструментом", test_agent)
+        check("6. Уровень растёт и бейдж выдаётся", test_state)
+        check("7. Проверка уровня 3 принимает рабочую программу", test_check_level3)
+        check("8. Проверка уровня 4 принимает рабочий помощник", test_check_level4)
+        check("9. Облачный формат вызовов корректен", test_openai_format)
+        check("10. Формат Ollama корректен", test_ollama_format)
+        check("11. Агент делает несколько шагов", test_multistep)
+        check("12. Характер превращается в системный промпт", test_persona_prompt)
+        check("13. Паспорт питомца создаётся", test_passport)
+
+    passed = sum(1 for _, ok, _ in results if ok)
+    total = len(results)
+    print("------------------")
+    if passed == total:
+        print(f"Итог: {passed}/{total} PASS. Всё работает!")
+        return 0
+
+    print(f"Итог: {passed}/{total} PASS. Что-то сломалось, смотри FAIL выше.")
+    return 1
+
+
+# --- Точка входа -------------------------------------------------------
+
+
+def main(argv: list[str]) -> int:
+    if "--selftest" in argv:
+        return _selftest()
+
+    data = ensure_files(ROOT)
+    config = data["config"]
+    memory = data["memory"]
+    state = data["state"]
+
+    command = argv[1].strip().lower() if len(argv) > 1 else ""
+
+    if command in ("check", "проверка", "проверить"):
+        return cmd_check(ROOT, state)
+    if command in ("status", "статус"):
+        return cmd_status(state)
+    if command in ("brain", "мозг"):
+        return cmd_brain(ROOT, config, state)
+    if command in ("tools", "инструменты"):
+        return cmd_tools()
+    if command in ("character", "персонаж", "характер"):
+        return cmd_character(ROOT, config, state)
+    if command in ("passport", "паспорт"):
+        return cmd_passport(ROOT, config, state)
+    if command in ("help", "справка", "-h", "--help"):
+        return cmd_help()
+    if command in ("", "chat", "чат"):
+        return cmd_chat(ROOT, config, memory, state)
+
+    ui.error(f"я не знаю команду «{argv[1]}».")
+    print()
+    return cmd_help()
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main(sys.argv))
+    except KeyboardInterrupt:
+        print()
+        ui.info("Пока-пока!")
+        sys.exit(0)
+    except Exception:
+        ui.error(
+            "что-то пошло не так. Попробуй запустить ещё раз, "
+            "а если не получится — покажи это взрослому."
+        )
+        sys.exit(1)
