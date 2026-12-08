@@ -10,7 +10,12 @@
 
 Цвет: превью красит кадр одним цветом направления (грубая прикидка);
 пер-клеточная раскраска приходит из ассетов teddy-cel (asset-format.md).
-Без tty используется --force. TEDDY_ASCII=0 выключает, как в движке.
+
+Тир выбирается автоматически: явный флаг (--truecolor/--256/--16/--mono)
+всегда главнее; без флага — truecolor при COLORTERM=truecolor/24bit или
+TERM с truecolor; иначе 256 при TERM с 256color; иначе 16 в tty; иначе mono
+(пайп/файл). Поэтому --check работает без tty. Для реального показа без tty
+используйте --force. TEDDY_ASCII=0 выключает, как в движке.
 """
 
 from __future__ import annotations
@@ -39,6 +44,41 @@ TIER_COLOR = {
     "B": ("#22D3EE", 45, 36),
     "C": ("#D8CDEB", 189, 35),
 }
+
+TIERS = ("truecolor", "256", "16", "mono")
+
+
+def choose_tier(
+    explicit: str | None = None,
+    *,
+    environ=None,
+    is_tty: bool | None = None,
+) -> str:
+    """Выбрать тир цвета: явный флаг главнее окружения и tty.
+
+    ``environ`` и ``is_tty`` можно подставить в тестах, чтобы не зависеть
+    от реального терминала. По умолчанию читаются ``os.environ`` и
+    ``sys.stdout.isatty()``.
+    """
+    if explicit in TIERS:
+        return explicit
+
+    env = os.environ if environ is None else environ
+    if is_tty is None:
+        try:
+            is_tty = bool(sys.stdout.isatty())
+        except (AttributeError, ValueError):
+            is_tty = False
+
+    colorterm = (env.get("COLORTERM") or "").strip().lower()
+    term = (env.get("TERM") or "").strip().lower()
+    if "truecolor" in colorterm or "24bit" in colorterm or "truecolor" in term:
+        return "truecolor"
+    if "256color" in term:
+        return "256"
+    if is_tty:
+        return "16"
+    return "mono"
 
 
 def parse_frames(path: Path) -> tuple[str, list[tuple[str, list[str]]]]:
@@ -168,21 +208,44 @@ def main() -> int:
     ap.add_argument("--static", action="store_true", help="показать статичные кадры")
     ap.add_argument("--stage", choices=["baby", "teen", "cryptic"], help="фильтр для --static")
     ap.add_argument("--check", action="store_true", help="валидация кадров")
-    ap.add_argument("--mono", action="store_true", help="без цвета (тест силуэта)")
     tiers = ap.add_mutually_exclusive_group()
-    tiers.add_argument("--16", dest="tier16", action="store_true")
-    tiers.add_argument("--256", dest="tier256", action="store_true")
-    tiers.add_argument("--truecolor", action="store_true")
+    tiers.add_argument(
+        "--truecolor",
+        dest="tier",
+        action="store_const",
+        const="truecolor",
+        help="24-битный цвет (явно)",
+    )
+    tiers.add_argument(
+        "--256",
+        dest="tier",
+        action="store_const",
+        const="256",
+        help="256 цветов (явно)",
+    )
+    tiers.add_argument(
+        "--16",
+        dest="tier",
+        action="store_const",
+        const="16",
+        help="16 цветов (явно)",
+    )
+    tiers.add_argument(
+        "--mono",
+        dest="tier",
+        action="store_const",
+        const="mono",
+        help="без цвета (тест силуэта, явно)",
+    )
     ap.add_argument("--speed", type=float, default=1.0, help="множитель скорости (>1 быстрее)")
     ap.add_argument("--force", action="store_true", help="играть без tty")
     args = ap.parse_args()
-
-    tier = "mono" if args.mono else ("16" if args.tier16 else ("256" if args.tier256 else ("truecolor" if args.truecolor else "mono")))
 
     directions = ["A", "B", "C"] if args.dir == "all" else [args.dir]
     exit_code = 0
 
     if args.check:
+        # Валидация не печатает цвет и не требует tty.
         for direction in directions:
             problems = check_direction(direction)
             if problems:
@@ -193,6 +256,9 @@ def main() -> int:
             else:
                 print(f"[{direction}] OK: кадры в пределах {MAX_W}×{MAX_H}, набор символов чист")
         return exit_code
+
+    # Явный флаг выигрывает; иначе — автоопределение по окружению и tty.
+    tier = choose_tier(args.tier)
 
     if not enabled():
         print("TEDDY_ASCII=0 — анимация выключена")

@@ -467,15 +467,15 @@ SSOT по состоянию: `.slim/deepwork/pet-ascii-evolution/progress.md` (
    `echo/pwd/ls/dir/cat/type/whoami` стали встроенными и кроссплатформенными,
    `shlex` учитывает Windows-пути, subprocess больше не нужен. Осталось:
    флаги (`ls -a`, `echo -n`) не эмулируются.
-2. **preview.py дефолт tier=mono** без явного флага — при арт-показах
-   всегда указывать `--truecolor`, иначе «нет разницы цвет/mono» (уже
-   приводило к ложной тревоге на G2).
+2. **preview.py дефолт tier=mono** — ИСПРАВЛЕНО в этапе 6.3: авто-тир
+   `truecolor → 256 → 16 → mono` по `COLORTERM`/`TERM`/tty, явные флаги
+   главнее. Для арт-показов по-прежнему можно указать `--truecolor`.
 3. **CI не подтверждён глазами**: вкладка Actions после пушей ci.yml не
-   проверена (нет gh, анонимный API приватного репо отдаёт 404). Проверить
-   при случае; если красная — первый приоритет.
-4. **doctor**: кодировка/права/сеть не проверяются (PLAN.md §16 обещает);
-   `_check_assets` дублирует SSOT `assets.STAGES/STATES` и игнорирует
-   legacy-путь `assets/<kind>`.
+   проверена (нет gh). Добавлены шаги unittest (этап 6.3); статус прогонов
+   нужно проверить при появлении доступа к API/вкладке Actions.
+4. **doctor** — ИСПРАВЛЕНО в этапе 6.3: проверки UTF-8, прав записи,
+   cloud-сети; ассеты через SSOT `assets.STAGES/STATES` + `pet_dir`
+   (legacy `assets/<kind>` поддержан).
 5. **Настоящий Termux и «чистая Windows» не проверены** на реальных машинах
    (сборка и install.sh проверены симуляциями).
 6. **README**: скриншот/гифка в шапку; topics/бейджи — декор после
@@ -531,11 +531,15 @@ SSOT по состоянию: `.slim/deepwork/pet-ascii-evolution/progress.md` (
   selftest 24/24 PASS; `start.py tools` exit 0; песочница проверена.)*
 
 ### Этап 6.3. Doctor, preview и автотесты (P1)
-- [ ] `doctor`: кодировка, права записи, сеть/мозг, ассеты по SSOT + legacy.
-- [ ] `design/tools/preview.py`: дефолт `truecolor` при поддержке терминала,
+- [x] `doctor`: кодировка, права записи, сеть/мозг, ассеты по SSOT + legacy.
+- [x] `design/tools/preview.py`: дефолт `truecolor` при поддержке терминала,
   `--mono` остаётся явным.
-- [ ] `tests/` (unittest): рендер/оверлеи/мимика, tools; CI запускает их.
-- DoD: selftest и unittest зелёные; CI-файл актуален.
+- [x] `tests/` (unittest): рендер/оверлеи/мимика, tools; CI запускает их.
+- DoD: selftest и unittest зелёные; CI-файл актуален. *(Сделано: doctor
+  проверяет UTF-8, запись временного файла, cloud-сеть и 18 кадров через
+  `assets.pet_dir`; preview — `choose_tier` (явный флаг → COLORTERM/TERM →
+  tty → mono); 25 unittest в `tests/`, шаг в ubuntu- и windows-джобах CI;
+  selftest 24/24, unittest OK.)*
 
 ### Этап 6.4. Документы и релиз
 - [ ] CHANGELOG, README (ссылка/скриншот), PLAN — актуальны.

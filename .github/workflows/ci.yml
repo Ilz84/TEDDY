@@ -1,6 +1,6 @@
 # TEDDY CI — автоматическая проверка каждого пуша и пулл-реквеста.
 # Зелёная галочка на коммите означает: код компилируется, самопроверка
-# проходит 18/18, а doctor не видит проблем в окружении.
+# и юнит-тесты проходят, а doctor не видит проблем в окружении.
 name: TEDDY CI
 
 on:
@@ -53,9 +53,13 @@ jobs:
       - name: Проверка install.sh
         run: bash -n install.sh
 
-      # Главная проверка: 18 сценариев игры на чистом окружении.
-      - name: Самопроверка (18/18)
+      # Главная проверка: сценарии игры на чистом окружении.
+      - name: Самопроверка
         run: python start.py --selftest
+
+      # Юнит-тесты рендера, инструментов и preview — без сети и tty.
+      - name: Юнит-тесты
+        run: python -m unittest discover -s tests -v
 
       # Диагностика окружения
       - name: Диагностика окружения
@@ -76,6 +80,10 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+
+      # Те же юнит-тесты на Windows, до проверки обёртки start.bat.
+      - name: Юнит-тесты
+        run: python -m unittest discover -s tests -v
 
       - name: Самопроверка через start.bat
         shell: cmd

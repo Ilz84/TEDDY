@@ -7,11 +7,17 @@
 
 from __future__ import annotations
 
+import codecs
 import json
+import locale
+import os
 import sys
+import tempfile
+import urllib.error
 import urllib.request
 from pathlib import Path
 
+from teddy import assets
 from teddy.config import DEFAULT_CONFIG, load_config
 from teddy.memory import Memory
 from teddy.state import State
@@ -60,6 +66,65 @@ def _check_terminal() -> tuple[bool, str, str]:
     )
 
 
+def _normalize_encoding(name: str | None) -> str:
+    """Привести имя кодировки к каноническому виду (``utf-8``, ``cp1251``...)."""
+    if not name:
+        return ""
+    try:
+        return codecs.lookup(name).name
+    except LookupError:
+        return str(name).strip().lower()
+
+
+def _check_encoding() -> tuple[bool, str, str]:
+    """Кодировка вывода: не UTF-8 — предупреждаем, но играть можно."""
+    stdout_enc = getattr(sys.stdout, "encoding", None) or ""
+    try:
+        locale_enc = locale.getpreferredencoding(False)
+    except (AttributeError, ValueError, LookupError):
+        locale_enc = ""
+
+    stdout_norm = _normalize_encoding(stdout_enc)
+    locale_norm = _normalize_encoding(locale_enc)
+    if stdout_norm == "utf-8" and locale_norm in ("utf-8", "utf8"):
+        return _ok("Кодировка", "UTF-8")
+
+    shown = stdout_enc or locale_enc or "неизвестно"
+    if sys.platform.startswith("win"):
+        hint = "set PYTHONUTF8=1"
+    else:
+        hint = "export PYTHONUTF8=1"
+    return _warn(
+        "Кодировка",
+        f"вывод в {shown}, а не UTF-8 — русские буквы могут ломаться. "
+        f"Включи UTF-8: {hint} (на Windows ещё помогает chcp 65001).",
+    )
+
+
+def _check_write(root: Path) -> tuple[bool, str, str]:
+    """Может ли Тедди сохранять прогресс: временный файл в папке проекта."""
+    temp_path: Path | None = None
+    try:
+        handle, name = tempfile.mkstemp(prefix=".doctor-", dir=str(root))
+        temp_path = Path(name)
+        with os.fdopen(handle, "w", encoding="utf-8") as stream:
+            stream.write("ok")
+    except OSError as exc:
+        return _fail(
+            "Права записи",
+            f"папка проекта только для чтения ({exc.__class__.__name__}). "
+            "Распакуй TEDDY в другую папку (например, в свою домашнюю) или "
+            "запусти игру из своей папки — тогда прогресс сохранится.",
+        )
+    finally:
+        if temp_path is not None:
+            try:
+                temp_path.unlink()
+            except OSError:
+                pass
+    return _ok("Права записи", "временный файл создан и удалён")
+
+
 def _check_json(path: Path, what: str) -> tuple[bool, str, str]:
     """Файл отсутствует — нормально: создастся при первом запуске."""
     if not path.exists():
@@ -79,19 +144,40 @@ def _check_json(path: Path, what: str) -> tuple[bool, str, str]:
     return _ok(what, path.name)
 
 
-def _check_assets(root: Path) -> tuple[bool, str, str]:
+def _check_assets(config: dict) -> tuple[bool, str, str]:
     # Ассеты — часть проекта (лежат рядом с пакетом teddy), а не рядом с
     # config.json: doctor должен находить их и из временной папки.
-    assets_root = Path(__file__).resolve().parent.parent / "assets" / "pets" / "bear"
-    states = ("idle", "think", "tool", "success", "error", "levelup")
-    missing = [
-        f"baby/{state}"
-        for state in states
-        if not (assets_root / "baby" / f"{state}.cel.json").exists()
-    ]
+    # Пути и списки стадий/состояний берём из SSOT teddy.assets.
+    kind = str(config.get("pet_kind") or "").strip() or "bear"
+    pet_root = assets.pet_dir(kind)
+    total = len(assets.STAGES) * len(assets.STATES)
+
+    missing: list[str] = []
+    if not (pet_root / "meta.json").exists():
+        missing.append("meta.json")
+    if not (pet_root / "palette.json").exists():
+        missing.append("palette.json")
+    present = 0
+    for stage in assets.STAGES:
+        for state in assets.STATES:
+            if (pet_root / stage / f"{state}.cel.json").exists():
+                present += 1
+            else:
+                missing.append(f"{stage}/{state}.cel.json")
+
     if missing:
-        return _fail("Ассеты питомца", "нет файлов: " + ", ".join(missing))
-    return _ok("Ассеты питомца", "мишка: кадры baby на месте")
+        shown = ", ".join(missing[:6])
+        if len(missing) > 6:
+            shown += f" и ещё {len(missing) - 6}"
+        return _fail(
+            "Ассеты питомца",
+            f"{kind}: на месте {present}/{total} кадров. Нет: {shown}. "
+            "Проверь папку assets/ или перекачай проект.",
+        )
+    return _ok(
+        "Ассеты питомца",
+        f"{kind}: кадров {present}/{total}, meta.json и palette.json на месте",
+    )
 
 
 def _check_brain(config: dict) -> tuple[bool, str, str]:
@@ -140,7 +226,37 @@ def _check_brain(config: dict) -> tuple[bool, str, str]:
                 "не выбрана модель: заполни cloud_model в config.json "
                 "или python start.py brain",
             )
-        return _ok("Мозг (cloud)", f"ключ и модель указаны ({model})")
+        base = str(config.get("cloud_base_url") or "").strip().rstrip("/")
+        if not base:
+            return _warn(
+                "Мозг (cloud)",
+                "ключ и модель есть, но не заполнен cloud_base_url в config.json",
+            )
+        # Быстрая проба сети: GET базового URL без ключа (ключ не отправляем
+        # и никогда не печатаем). Недоступность — предупреждение, не fail.
+        try:
+            request = urllib.request.Request(
+                base, method="GET", headers={"User-Agent": "teddy-doctor"}
+            )
+            with urllib.request.urlopen(request, timeout=_PROBE_TIMEOUT) as resp:
+                resp.read(1)
+        except urllib.error.HTTPError as exc:
+            # Сервер ответил (например, 403 без ключа) — значит сеть и адрес
+            # живые; для диагностики этого достаточно, ключ не отправляем.
+            return _ok(
+                "Мозг (cloud)",
+                f"ключ и модель указаны ({model}), сервер отвечает (HTTP {exc.code})",
+            )
+        except (OSError, ValueError) as exc:
+            return _warn(
+                "Мозг (cloud)",
+                f"сервер облака не отвечает ({exc.__class__.__name__}). Проверь "
+                "интернет или включи демо: python start.py brain → 1",
+            )
+        return _ok(
+            "Мозг (cloud)",
+            f"ключ и модель указаны ({model}), сервер облака отвечает",
+        )
 
     return _warn("Мозг", f"в настройках мозга записано что-то незнакомое («{backend}») — пока включу учебный режим")
 
@@ -222,13 +338,17 @@ def run_doctor(root: Path, fix: bool = False) -> int:
         results.append(result)
         print(("✓ готово" if ok else "✗ проблема") + " — " + name + (f" ({note})" if note else ""))
 
+    config = load_config(root)
+
     add(_check_python())
     add(_check_terminal())
+    add(_check_encoding())
     add(_check_json(root / "config.json", "Конфиг"))
     add(_check_json(root / "state.json", "Состояние"))
     add(_check_json(root / "memory.json", "Память"))
-    add(_check_assets(root))
-    add(_check_brain(load_config(root)))
+    add(_check_write(root))
+    add(_check_assets(config))
+    add(_check_brain(config))
     add(_check_teddy_home(root))
 
     if fix:
