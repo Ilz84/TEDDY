@@ -87,6 +87,61 @@ def _extract_expression(text: str) -> str | None:
     return expressions[0] if expressions else None
 
 
+def _expression_times(lowered: str) -> int:
+    """Понять, просят повторить мимику дважды."""
+    if any(marker in lowered for marker in ("дважд", "два раза", "2 раза", "две")):
+        return 2
+    return 1
+
+
+def _expression_side(lowered: str) -> str | None:
+    """Определить сторону для подмигивания по словам ребёнка."""
+    if any(marker in lowered for marker in ("левым", "левый", "левую")):
+        return "left"
+    if any(marker in lowered for marker in ("правым", "правый", "правую")):
+        return "right"
+    return None
+
+
+def _expression_intent(text: str) -> dict | None:
+    """Распознать просьбу показать мимику. Порядок: wink, blink, ears, smile."""
+    lowered = text.lower()
+
+    if any(marker in lowered for marker in ("подмигни", "подмигнуть", "подмигива", "подмигн")):
+        arguments: dict = {"expression": "wink", "times": _expression_times(lowered)}
+        side = _expression_side(lowered)
+        if side is not None:
+            arguments["side"] = side
+        return arguments
+
+    if any(marker in lowered for marker in ("моргни", "мигни", "поморгай", "закрой глаз")):
+        return {"expression": "blink", "times": _expression_times(lowered)}
+
+    has_ear = any(marker in lowered for marker in ("ух", "ушам", "ушкам", "ушами"))
+    has_ear_action = any(
+        marker in lowered
+        for marker in ("помаши", "пошевел", "подвигай", "двигай", "шевел")
+    )
+    if has_ear and has_ear_action:
+        return {"expression": "ears", "times": _expression_times(lowered)}
+
+    if any(
+        marker in lowered
+        for marker in ("улыбнись", "улыбни", "улыбка", "улыбочку")
+    ):
+        return {"expression": "smile", "times": _expression_times(lowered)}
+
+    return None
+
+
+def _asks_about_expressions(lowered: str) -> bool:
+    """Спрашивают ли, какие выражения умеет Тедди."""
+    return any(
+        marker in lowered
+        for marker in ("какие выражения", "что ты умеешь показывать", "мимик")
+    )
+
+
 class MockBrain(Brain):
     """Детерминированный оффлайн-мозг без сети."""
 
@@ -120,6 +175,24 @@ class MockBrain(Brain):
                 last_user_index = index
                 break
 
+        if last.get("role") != "tool" and tools:
+            intent = _expression_intent(user_text)
+            if intent is not None:
+                return {
+                    "text": "",
+                    "tool_calls": [
+                        {"name": "teddy_set_expression", "arguments": intent}
+                    ],
+                }
+            if _asks_about_expressions(user_text.lower()):
+                return {
+                    "text": (
+                        "Я умею: улыбнуться, подмигнуть, пошевелить ушками и "
+                        "моргнуть. Попроси меня!"
+                    ),
+                    "tool_calls": [],
+                }
+
         if last.get("role") == "tool":
             tool_results = [
                 str(message.get("content") or "")
@@ -143,10 +216,11 @@ class MockBrain(Brain):
                 }
 
             if tool_results:
-                return {
-                    "text": "Готово: " + tool_results[-1],
-                    "tool_calls": [],
-                }
+                result = tool_results[-1]
+                # Инструменты мимики сами возвращают фразу с «Готово»;
+                # не дублируем префикс.
+                text = result if result.startswith("Готово") else "Готово: " + result
+                return {"text": text, "tool_calls": []}
 
             return {"text": "Готово.", "tool_calls": []}
 

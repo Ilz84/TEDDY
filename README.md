@@ -68,6 +68,7 @@ python tools/build_windows.py
 | `python start.py character` | настроить имя и характер |
 | `python start.py passport` | создать паспорт питомца |
 | `python start.py pet` | показать и переименовать питомца |
+| `python start.py expressions` | показать мимику: улыбка, подмигивание, ушки, моргание |
 | `python start.py doctor` | проверить, что всё готово к игре |
 | `python start.py help` | справка |
 | `python start.py --selftest` | самопроверка проекта |
@@ -125,6 +126,12 @@ python teddy_home\hello.py      # Windows
 В терминале питомец рисуется ASCII-анимацией. Отключить или включить
 принудительно: `TEDDY_ASCII=0` / `TEDDY_ASCII=1`
 (на Windows — `set TEDDY_ASCII=0`).
+
+Питомец умеет показывать мимику: попроси в чате «улыбнись», «подмигни дважды
+правым глазом», «помаши ушками» или «моргни». С настоящим мозгом (Ollama или
+облако) это работает через tool-вызов `teddy_set_expression` — ребёнок видит,
+как ИИ вызывает инструменты. Посмотреть все выражения сразу:
+`python start.py expressions`.
 
 ## Для учителей
 

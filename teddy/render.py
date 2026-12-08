@@ -657,6 +657,7 @@ class Engine:
         self.screen = Screen()
         self.tick = 0
         self.elapsed = 0.0
+        self.expression: dict | None = None
         self._frames: dict[str, list[assets.Frame]] = {}
 
     # -- параметры из meta.json -----------------------------------------
@@ -922,6 +923,9 @@ class Engine:
 
         if self.use_fx and not frame.baked_fx:
             self._draw_fx(canvas, body_cells, bbox, state, index)
+
+        if self.use_fx and self.expression:
+            self._draw_expression(canvas, frame, body_cells, bbox, index, body_y)
 
         if self.use_ascii_fallback and self.fallback_map:
             for row in canvas.grid:
@@ -1289,6 +1293,172 @@ class Engine:
         except (OSError, ValueError):
             return
         finally:
+            try:
+                out.write(RESET)
+                out.flush()
+            except (OSError, ValueError):
+                pass
+
+    # -- живые выражения (Pass 5) ----------------------------------------
+
+    EXPRESSIONS = ("smile", "wink", "ears", "blink")
+    # шагов анимации за один цикл каждого выражения
+    _EXPR_STEPS_PER_CYCLE = {"smile": 2, "wink": 2, "blink": 3, "ears": 2}
+    # закрытый глаз: ◡ — тот же класс ширины, что и ◉, не ломает сетку
+    # (◉ U+25C9 / ◡ U+25E1 оба Ambiguous East Asian Width), в fallback_map
+    # уже есть "◡" -> "v".
+    _EYE_CLOSED = "◡"
+    # внешние марки — только символы, уже используемые в арте (art-bible)
+    _SMILE_PHASES = ("✧", "✦")
+    _EARS_PHASES = ("⌒", "˙")
+    _WINK_SPARK = "✧"
+    _EXPR_TOKEN = "SPARK"
+
+    def set_expression(
+        self,
+        name: str,
+        times: int = 1,
+        side: str | None = None,
+    ) -> None:
+        """Запомнить выражение-оверлей; неизвестное имя сбрасывает его."""
+        if name not in self.EXPRESSIONS:
+            self.expression = None
+            return
+        try:
+            times = int(times)
+        except (TypeError, ValueError):
+            times = 1
+        self.expression = {
+            "name": name,
+            "times": max(1, min(3, times)),
+            "side": side if side in ("left", "right") else None,
+        }
+
+    def clear_expression(self) -> None:
+        """Убрать выражение-оверлей."""
+        self.expression = None
+
+    def _eye_cells(
+        self,
+        canvas: Canvas,
+        frame: assets.Frame,
+        body_y: int,
+    ) -> list[tuple[int, int]]:
+        """EYE-клетки кадра в координатах canvas, слева направо."""
+        seen: set[tuple[int, int]] = set()
+        cells: list[tuple[int, int]] = []
+        for x, y, zw, zh, token, _bg in frame.fg:
+            if token != "EYE":
+                continue
+            for yy in range(y, y + zh):
+                for xx in range(x, x + zw):
+                    cx, cy = xx, yy + body_y
+                    if (cx, cy) in seen or not canvas.in_bounds(cx, cy):
+                        continue
+                    if canvas.grid[cy][cx].char == " ":
+                        continue
+                    seen.add((cx, cy))
+                    cells.append((cx, cy))
+        cells.sort()
+        return cells
+
+    def _close_eye(self, canvas: Canvas, x: int, y: int) -> None:
+        """Перерисовать EYE-клетку закрытым глазом, сохранив token/bg."""
+        cell = canvas.grid[y][x]
+        canvas.set(x, y, self._EYE_CLOSED, "EYE", cell.bg)
+
+    def _draw_expression(
+        self,
+        canvas: Canvas,
+        frame: assets.Frame,
+        body_cells: set[tuple[int, int]],
+        bbox: tuple[int, int, int, int],
+        index: int,
+        body_y: int,
+    ) -> None:
+        """Runtime-оверлей мимики поверх утверждённых ассетов.
+
+        Внешние марки — только на пустых клетках вне bbox тела; перезапись
+        разрешена только для EYE-клеток (blink/wink) с сохранением token/bg.
+        Размеры кадра не меняются.
+        """
+        expr = self.expression
+        if not expr:
+            return
+        name = expr["name"]
+        left, top, right, _bottom = bbox
+        token = self._EXPR_TOKEN if self._EXPR_TOKEN in self.palette else "ACCENT"
+        phase = index % 2
+
+        if name in ("smile", "ears"):
+            char = (self._SMILE_PHASES if name == "smile" else self._EARS_PHASES)[phase]
+            for x in (left - 1, right + 1):
+                canvas.set_if_blank(x, top, char, token)
+            return
+
+        eyes = self._eye_cells(canvas, frame, body_y)
+        if not eyes:
+            return
+
+        if name == "blink":
+            if index % 3 < 2:  # закрыты 2 кадра из 3
+                for x, y in eyes:
+                    self._close_eye(canvas, x, y)
+            return
+
+        # wink: один глаз закрыт (по умолчанию правый), рядом искра
+        side = expr.get("side")
+        if side == "left" or (side is None and len(eyes) == 1):
+            ex, ey = eyes[0]
+        else:
+            ex, ey = eyes[-1]
+        if index % 2 == 0:  # фаза «закрыл»
+            self._close_eye(canvas, ex, ey)
+            for sx, sy in (
+                (ex + 1, ey),
+                (ex - 1, ey),
+                (ex, ey - 1),
+                (ex + 1, ey - 1),
+                (ex - 1, ey - 1),
+            ):
+                if canvas.is_blank(sx, sy) and (sx, sy) not in body_cells:
+                    canvas.set(sx, sy, self._WINK_SPARK, token)
+                    break
+
+    def play_expression(
+        self,
+        name: str,
+        times: int = 1,
+        side: str | None = None,
+        stream: TextIO | None = None,
+    ) -> None:
+        """Проиграть мимику одним блоком: шаги выражения + финальный idle."""
+        frames = self.frames("idle")
+        if not frames:
+            return
+        self.set_expression(name, times, side)
+        expr = self.expression
+        if expr is None:
+            return
+        per_cycle = self._EXPR_STEPS_PER_CYCLE.get(expr["name"], 2)
+        steps = per_cycle * expr["times"]
+
+        out = stream if stream is not None else sys.stdout
+        _enable_ansi()
+        self.screen.reset()
+        try:
+            for step in range(steps):
+                canvas = self.compose("idle", step, advance=True)
+                self.screen.draw(self.render_lines(canvas), out)
+                time.sleep(self.delay_for("idle", self.frame("idle", step)))
+            self.clear_expression()
+            canvas = self.compose("idle", 0, advance=True)
+            self.screen.draw(self.render_lines(canvas), out)
+            time.sleep(self.delay_for("idle", frames[0]))
+        except (OSError, ValueError):
+            return
+        finally:
+            self.clear_expression()
             try:
                 out.write(RESET)
                 out.flush()

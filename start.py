@@ -94,6 +94,7 @@ HELP_TEXT = """TEDDY — твой ИИ-питомец.
   python start.py character   настроить имя и характер Тедди
   python start.py passport    создать паспорт питомца
   python start.py pet         показать и переименовать питомца
+  python start.py expressions  показать мимику (улыбка, подмигивание, ушки, моргание)
   python start.py doctor      проверить, что всё готово к игре
   python start.py --no-anim   без анимации (или TEDDY_ASCII=0)
   python start.py help        эта справка
@@ -433,7 +434,7 @@ def cmd_chat(root: Path, config: dict, memory: Memory, state: State) -> int:
     pet_name = pet.name
 
     brain = make_brain(config)
-    toolbox = Toolbox(root)
+    toolbox = Toolbox(root, on_expression=pet.play_expression)
     agent = Agent(
         brain,
         toolbox,
@@ -475,6 +476,27 @@ def cmd_chat(root: Path, config: dict, memory: Memory, state: State) -> int:
         memory.save()
         state.save()
 
+    return 0
+
+
+def cmd_expressions(root: Path, config: dict, state: State) -> int:
+    """Показать все выражения питомца по очереди."""
+    pet = _make_pet(config, state)
+    print(pet.label())
+
+    steps = [
+        ("Улыбка", "smile", 1, None),
+        ("Подмигиваю правым глазом", "wink", 1, "right"),
+        ("Подмигиваю дважды", "wink", 2, "right"),
+        ("Шевелю ушками", "ears", 1, None),
+        ("Моргаю", "blink", 1, None),
+    ]
+    for title, name, times, side in steps:
+        ui.info(title + "…")
+        pet.play_expression(name, times=times, side=side)
+
+    if not sys.stdout.isatty():
+        ui.info("Мимика видна в настоящем терминале (не в пайпе).")
     return 0
 
 
@@ -893,6 +915,158 @@ def _selftest() -> int:
                 and not (quest_root / "config.json").exists()
             ), f"backend: {config.get('backend')}, записей: {bool(saved)}"
 
+        def test_expression_tool() -> tuple[bool, str]:
+            schema = None
+            for item in TOOL_SCHEMAS:
+                function = item.get("function") if isinstance(item, dict) else None
+                if isinstance(function, dict) and function.get("name") == "teddy_set_expression":
+                    schema = function
+                    break
+            enum = (
+                schema.get("parameters", {})
+                .get("properties", {})
+                .get("expression", {})
+                .get("enum", [])
+                if isinstance(schema, dict)
+                else []
+            )
+            schema_ok = set(enum) == {"smile", "wink", "ears", "blink"}
+
+            seen: list[tuple] = []
+
+            def cb(*args) -> None:
+                seen.append(tuple(args))
+
+            box = Toolbox(temp_root, on_expression=cb)
+            first = box.run("teddy_set_expression", {"expression": "smile"})
+            callback_ok = (
+                "Готово" in first and bool(seen) and seen[-1] == ("smile", 1, None)
+            )
+
+            second = box.run(
+                "teddy_set_expression",
+                {"expression": "wink", "times": 9, "side": "left"},
+            )
+            clamp_ok = (
+                "Готово" in second
+                and bool(seen)
+                and seen[-1] == ("wink", 3, "left")
+            )
+
+            bad = box.run("teddy_set_expression", {"expression": "dance"})
+            bad_ok = "Ошибка" in bad
+
+            box.begin_turn()
+            for _ in range(3):
+                box.run("teddy_set_expression", {"expression": "ears"})
+            blocked = box.run("teddy_set_expression", {"expression": "ears"})
+            limit_ok = "не больше трёх" in blocked
+
+            box.begin_turn()
+            reset = box.run("teddy_set_expression", {"expression": "blink"})
+            reset_ok = "Готово" in reset
+
+            return (
+                schema_ok
+                and callback_ok
+                and clamp_ok
+                and bad_ok
+                and limit_ok
+                and reset_ok,
+                f"схема={schema_ok}, callback={callback_ok}, clamp={clamp_ok}, "
+                f"ошибка={bad_ok}, лимит={limit_ok}, сброс={reset_ok}",
+            )
+
+        def test_expression_brain() -> tuple[bool, str]:
+            brain = MockBrain()
+            smile_reply = brain.ask(
+                [{"role": "user", "content": "улыбнись"}], TOOL_SCHEMAS
+            )
+            smile_calls = smile_reply.get("tool_calls") or []
+            smile_args = (
+                smile_calls[0].get("arguments", {}) if smile_calls else {}
+            )
+            smile_ok = (
+                bool(smile_calls)
+                and smile_calls[0].get("name") == "teddy_set_expression"
+                and smile_args.get("expression") == "smile"
+            )
+
+            wink_reply = brain.ask(
+                [{"role": "user", "content": "подмигни дважды правым глазом"}],
+                TOOL_SCHEMAS,
+            )
+            wink_calls = wink_reply.get("tool_calls") or []
+            wink_args = wink_calls[0].get("arguments", {}) if wink_calls else {}
+            wink_ok = (
+                bool(wink_calls)
+                and wink_args.get("expression") == "wink"
+                and wink_args.get("times") == 2
+                and wink_args.get("side") == "right"
+            )
+
+            seen: list[tuple] = []
+
+            def cb(*args) -> None:
+                seen.append(tuple(args))
+
+            agent = Agent(
+                MockBrain(),
+                Toolbox(temp_root, on_expression=cb),
+                Memory(temp_root / "expression_memory.json"),
+            )
+            answer = agent.run("улыбнись")
+            agent_ok = "Готово" in answer and bool(seen)
+
+            return (
+                smile_ok and wink_ok and agent_ok,
+                f"smile={smile_ok}, wink={wink_ok}, агент={agent_ok}",
+            )
+
+        def test_expression_render() -> tuple[bool, str]:
+            import hashlib
+
+            from teddy.render import Engine
+
+            pet_root = ROOT / "assets" / "pets" / "bear"
+
+            def snapshot() -> dict[str, str]:
+                result: dict[str, str] = {}
+                for path in sorted(pet_root.rglob("*.json")):
+                    digest = hashlib.sha256(path.read_bytes()).hexdigest()
+                    result[str(path.relative_to(pet_root))] = digest
+                return result
+
+            before = snapshot()
+            engine = Engine(
+                "bear",
+                "baby",
+                tier="mono",
+                use_trail=False,
+                use_shadow=False,
+            )
+            base = engine.compose("idle", 0).plain_lines()
+
+            engine.set_expression("blink")
+            blink_lines = engine.compose("idle", 0).plain_lines()
+            blink_ok = "◡" in "\n".join(blink_lines) and blink_lines != base
+
+            engine.clear_expression()
+            clear_ok = engine.compose("idle", 0).plain_lines() == base
+
+            engine.set_expression("smile")
+            smile_lines = engine.compose("idle", 0).plain_lines()
+            smile_ok = "✧" in "\n".join(smile_lines)
+
+            after = snapshot()
+            assets_ok = bool(before) and before == after
+
+            return (
+                blink_ok and clear_ok and smile_ok and assets_ok,
+                f"blink={blink_ok}, clear={clear_ok}, smile={smile_ok}, "
+                f"ассеты={assets_ok}",
+            )
+
         check("1. MockBrain отвечает без сети", test_mock_text)
         check("2. Калькулятор считает 2+2", test_calculator)
         check("3. Песочница не пускает за пределы дома", test_sandbox)
@@ -911,6 +1085,9 @@ def _selftest() -> int:
         check("16. Doctor проверяет и чинит файлы", test_doctor)
         check("17. Онбординг сам выбирает мозг и сохраняет выбор", test_onboarding)
         check("18. Онбординг не стирает настройку cloud", test_onboarding_cloud)
+        check("19. Tool мимики: схема, callback и лимит", test_expression_tool)
+        check("20. Mock-мозг понимает просьбы о мимике", test_expression_brain)
+        check("21. Мимика рисуется и не меняет ассеты", test_expression_render)
 
     passed = sum(1 for _, ok, _ in results if ok)
     total = len(results)
@@ -966,6 +1143,8 @@ def main(argv: list[str]) -> int:
         return cmd_passport(ROOT, config, state)
     if command in ("pet", "питомец"):
         return cmd_pet(ROOT, config, state)
+    if command in ("expressions", "expression", "мимика"):
+        return cmd_expressions(ROOT, config, state)
     if command in ("doctor", "доктор", "диагностика"):
         return cmd_doctor(ROOT, fix="--fix" in args)
     if command in ("help", "справка", "-h", "--help"):

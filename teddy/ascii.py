@@ -171,3 +171,24 @@ class Pet:
             self.engine.play(state, cycles=cycles, stream=sys.stdout)
         except (OSError, ValueError):
             return
+
+    def play_expression(
+        self,
+        name: str,
+        times: int = 1,
+        side: str | None = None,
+    ) -> None:
+        """Проиграть мимику (smile/wink/ears/blink). Вне tty — молчит."""
+        if not _can_play():
+            return
+        try:
+            _enable_ansi()
+            self.engine.play_expression(
+                name, times=times, side=side, stream=sys.stdout
+            )
+        except (OSError, ValueError):
+            return
+
+    def expressions(self) -> tuple[str, ...]:
+        """Перечень поддерживаемых выражений (для CLI/тестов)."""
+        return Engine.EXPRESSIONS

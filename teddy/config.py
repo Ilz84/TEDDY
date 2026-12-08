@@ -61,19 +61,16 @@ def load_config(root: Path) -> dict:
 
 
 def build_system_prompt(persona: dict | None) -> str:
-    """Собрать системный промпт из характера Тедди.
+    """Собрать системный промпт Тедди из характера и правил игры.
 
-    Пустая строка означает «характер не задан» — тогда агент работает как обычно.
+    Промпт всегда непустой: даже без заданного характера Тедди знает, кто
+    он, как отвечать и как показывать мимику.
     """
-    if not isinstance(persona, dict):
-        return ""
+    persona = persona if isinstance(persona, dict) else {}
 
     name = str(persona.get("name") or "").strip()
     character = str(persona.get("character") or "").strip()
     favorite = str(persona.get("favorite") or "").strip()
-
-    if not (name or character or favorite):
-        return ""
 
     parts = ["Ты — Тедди, ИИ-питомец школьника."]
     if name:
@@ -83,4 +80,9 @@ def build_system_prompt(persona: dict | None) -> str:
     if favorite:
         parts.append(f"Твоя любимая тема: {favorite}.")
     parts.append("Отвечай по-русски, коротко и дружелюбно. Если не знаешь — честно скажи.")
+    parts.append(
+        "Если тебя просят улыбнуться, подмигнуть, пошевелить ушками или моргнуть — "
+        "вызови инструмент teddy_set_expression и не описывай мимику словами. "
+        "Мимику можно менять не больше трёх раз за ответ."
+    )
     return " ".join(parts)

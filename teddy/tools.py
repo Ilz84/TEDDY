@@ -107,7 +107,49 @@ TOOL_SCHEMAS: list[dict] = [
             },
         },
     },
+    {
+        "type": "function",
+        "function": {
+            "name": "teddy_set_expression",
+            "description": (
+                "Поменять мимику Тедди: улыбнуться, подмигнуть, пошевелить ушками, "
+                "моргнуть. Вызывай, когда ребёнок просит показать эмоцию; не описывай "
+                "мимику словами. Не больше 3 вызовов за один ответ."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "expression": {
+                        "type": "string",
+                        "enum": ["smile", "wink", "ears", "blink"],
+                        "description": "Какое выражение показать.",
+                    },
+                    "times": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 3,
+                        "description": "Сколько раз повторить; для wink — сколько раз подмигнуть.",
+                    },
+                    "side": {
+                        "type": "string",
+                        "enum": ["left", "right"],
+                        "description": "Какой глаз для wink, по умолчанию right.",
+                    },
+                },
+                "required": ["expression"],
+                "additionalProperties": False,
+            },
+        },
+    },
 ]
+
+_EXPRESSION_NAMES = ("smile", "wink", "ears", "blink")
+_EXPRESSION_DONE = {
+    "smile": "Готово: улыбка!",
+    "wink": "Готово: подмигиваю!",
+    "ears": "Готово: шевелю ушками!",
+    "blink": "Готово: моргаю!",
+}
 
 _ALLOWED_BINOPS = (ast.Add, ast.Sub, ast.Mult, ast.Div, ast.FloorDiv, ast.Mod, ast.Pow)
 _PATH_COMMANDS = {"cat", "type", "ls", "dir"}
@@ -120,8 +162,14 @@ def _friendly_error(message: str) -> str:
 class Toolbox:
     """Набор инструментов, ограниченный папкой проекта."""
 
-    def __init__(self, root: Path):
+    def __init__(self, root: Path, on_expression=None):
         self.root = Path(root).resolve()
+        self._on_expression = on_expression
+        self._expression_calls = 0
+
+    def begin_turn(self) -> None:
+        """Сбросить лимит мимики: один ответ — один ход."""
+        self._expression_calls = 0
 
     def run(self, name: str, args: dict) -> str:
         """Выполнить инструмент. Никогда не бросает исключения наружу."""
@@ -138,6 +186,12 @@ class Toolbox:
                 return self.run_command(args.get("cmd", ""))
             if name == "calculator":
                 return self.calculator(args.get("expr", ""))
+            if name == "teddy_set_expression":
+                return self.set_expression(
+                    args.get("expression", ""),
+                    args.get("times", 1),
+                    args.get("side"),
+                )
             return _friendly_error(f"Тедди пока не знает инструмент «{name}».")
         except ValueError as exc:
             return _friendly_error(str(exc))
@@ -269,6 +323,47 @@ class Toolbox:
         if completed.returncode != 0 and output:
             return _friendly_error("команда завершилась с ошибкой:\n" + output)
         return output
+
+    # --- Мимика -------------------------------------------------------
+
+    def set_expression(
+        self, expression: Any, times: Any = 1, side: Any = None
+    ) -> str:
+        """Показать мимику через callback и вернуть ответ ребёнку."""
+        name = str(expression if expression is not None else "").strip().lower()
+        if name not in _EXPRESSION_NAMES:
+            return (
+                "Ошибка: Тедди умеет выражения: smile (улыбка), "
+                "wink (подмигнуть), ears (ушки), blink (моргнуть)."
+            )
+
+        try:
+            count = int(times)
+        except (TypeError, ValueError):
+            count = 1
+        count = max(1, min(3, count))
+
+        side_name = str(side).strip().lower() if isinstance(side, str) else None
+        if side_name not in ("left", "right"):
+            side_name = None
+        if name != "wink":
+            side_name = None
+
+        if self._expression_calls >= 3:
+            return "Ошибка: не больше трёх смен мимики за один ответ."
+
+        try:
+            if self._on_expression is not None:
+                self._on_expression(name, count, side_name)
+        except Exception:
+            pass
+        else:
+            self._expression_calls += 1
+
+        text = _EXPRESSION_DONE[name]
+        if count > 1:
+            text += f" (×{count})"
+        return text
 
     # --- Калькулятор --------------------------------------------------
 

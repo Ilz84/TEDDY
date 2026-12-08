@@ -31,6 +31,9 @@ class Agent:
 
     def run(self, user_text: str) -> str:
         """Ответить на сообщение пользователя, при необходимости вызвав инструменты."""
+        begin_turn = getattr(self.toolbox, "begin_turn", None)
+        if callable(begin_turn):
+            begin_turn()
         self.memory.add_message("user", str(user_text))
         tools_used = 0
 
