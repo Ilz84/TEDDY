@@ -8,3 +8,4 @@
 | (до пассов) | G0 | APPROVE G0 гибрид | baby/teen = A «Плюш», cryptic = C «Cursed-cute», дух fx = B «Техно-неон»; записано в assets/pets/bear/meta.json (hybrid.decision) |
 | 2026-12-08 | G1 | APPROVE G1 A | статика всех трёх стадий (baby/teen/cryptic), силуэты и характеры утверждены; валидатор --dir all --check зелёный (A/B/C OK) |
 | 2026-12-08 | G2 | APPROVE G2 A | idle-полоса живая, без дрожания, силуэт читается в mono; сравнение --truecolor vs --mono (примечание: превью красит кадр одним цветом направления — грубые цвета, многоцветный рендер утверждается на G5) |
+| 2026-12-08 | G3 | APPROVE G3 A | все состояния (think/tool/success/error/levelup) на трёх стадиях: эмоции различимы, 12+ соблюдено |
