@@ -1,7 +1,7 @@
 #!/usr/bin/env sh
 # TEDDY — установщик.
 #
-# Проверяет Python 3.9+, при необходимости предлагает его установить
+# Проверяет Python 3.10+, при необходимости предлагает его установить
 # и запускает самопроверку проекта. Ничего не меняет без вашего согласия
 # и не требует прав администратора.
 #
@@ -14,7 +14,7 @@
 set -u
 
 NEED_MAJOR=3
-NEED_MINOR=9
+NEED_MINOR=10
 
 MODE=install      # install | check
 ASSUME_YES=0
@@ -61,7 +61,7 @@ usage() {
   sh install.sh --help    эта справка
 
 Что делает установщик:
-  * ищет python3 (и python) версии 3.9 или новее;
+  * ищет python3 (и python) версии 3.10 или новее;
   * если Python нет — предлагает установку (pkg на Termux, apt на Debian/Ubuntu);
   * запускает самопроверку: python3 start.py --selftest;
   * не трогает config.json, state.json, memory.json и teddy_home.
@@ -96,7 +96,7 @@ probe_python() {
                 STUB_HINT=$(printf '%s\n' "$p_out" | grep -v '^[[:space:]]*$' | head -n 1)
                 ;;
         esac
-        if [ "$p_rc" -eq 49 ] || [ "$p_rc" -eq 9009 ]; then
+        if [ "$p_rc" -eq 49 ]; then
             STUB_FOUND=1
         fi
         # Файл-заглушка есть в PATH, но Python не запускается.
@@ -213,7 +213,7 @@ install_command() {
 }
 
 print_python_help() {
-    head_ "Как установить Python 3.9+:"
+    head_ "Как установить Python 3.10+:"
     kind=$(install_kind)
     case "$kind" in
         pkg)
@@ -235,7 +235,7 @@ print_python_help() {
             info "macOS:  brew install python3   (или установщик с python.org)"
             ;;
         *)
-            info "Скачайте Python 3.9+ с https://www.python.org/downloads/"
+            info "Скачайте Python 3.10+ с https://www.python.org/downloads/"
             ;;
     esac
 
@@ -381,8 +381,6 @@ do_install() {
         printf '\n'
         ok "Самопроверка пройдена."
     else
-        printf '\n'
-        bad "Самопроверка не прошла — это не поломка, её можно разобрать."
         printf '\n'
         bad "Самопроверка не прошла — это не поломка, её можно разобрать."
         info "Выполните: $PYTHON start.py doctor"

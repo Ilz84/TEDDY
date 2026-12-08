@@ -12,7 +12,7 @@ TEDDY — это «закваска»: минимальный работающи
 2. Нажми на файл правой кнопкой → **«Извлечь всё…»**.
 3. Открой распакованную папку — внутри лежит `start.bat`.
 
-Для `start.bat` нужен Python 3.9 или новее: если его нет, попроси взрослого
+Для `start.bat` нужен Python 3.10 или новее: если его нет, попроси взрослого
 скачать его с python.org (галочка **Add to PATH** при установке обязательна!).
 
 ### Windows
@@ -42,14 +42,15 @@ bash install.sh          # установка + самопроверка
 bash install.sh --check  # только проверить, ничего не менять
 ```
 
-Для Android —Termux из F-Droid: `pkg install python`, затем `bash install.sh`.
+Для Android — Termux из F-Droid: `pkg install python`, затем `bash install.sh`.
 
 ### Портативная сборка Windows (zip без установки Python)
 
-Собрать zip, который работает на «чистой» Windows — Python внутри:
+Собрать zip, который работает на «чистой» Windows — Python внутри
+(нужен любой Python 3.10+, только стандартная библиотека):
 
 ```
-uv run python tools/build_windows.py
+python tools/build_windows.py
 ```
 
 Результат: `teddy-portable-win64.zip` + файл с SHA256-суммой в папке `.dist/`.

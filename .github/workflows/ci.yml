@@ -47,7 +47,11 @@ jobs:
 
       # Быстрый барьер: ловит синтаксические ошибки раньше, чем самопроверка.
       - name: Компиляция всех модулей
-        run: python -m compileall -q start.py teddy
+        run: python -m compileall -q start.py teddy tools
+
+      # Синтаксис установщика — второй главный артефакт проекта.
+      - name: Проверка install.sh
+        run: bash -n install.sh
 
       # Главная проверка: 18 сценариев игры на чистом окружении.
       - name: Самопроверка (18/18)

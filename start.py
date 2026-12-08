@@ -927,6 +927,16 @@ def _selftest() -> int:
 
 
 def main(argv: list[str]) -> int:
+    # В старых консолях Windows (cp1251/cp866) галочки ✓/✗ не кодируются:
+    # вместо падения вывода заменяем непечатаемое на «?».
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure:
+            try:
+                reconfigure(errors="replace")
+            except (OSError, ValueError):
+                pass
+
     args = list(argv)
     if "--no-anim" in args:
         os.environ["TEDDY_ASCII"] = "0"

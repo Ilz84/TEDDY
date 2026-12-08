@@ -38,10 +38,10 @@ def _warn(name: str, note: str) -> tuple[bool, str, str]:
 
 def _check_python() -> tuple[bool, str, str]:
     version = "{}.{}.{}".format(*sys.version_info[:3])
-    if sys.version_info < (3, 9):
+    if sys.version_info < (3, 10):
         return _fail(
-            "Python 3.9+",
-            f"у тебя {version}. Попроси взрослого установить Python 3.9 или "
+            "Python 3.10+",
+            f"у тебя {version}. Попроси взрослого установить Python 3.10 или "
             "новее с python.org (галочка \"Add to PATH\" обязательна!).",
         )
     return _ok(f"Python {version}")

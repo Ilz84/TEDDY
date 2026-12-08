@@ -1,17 +1,19 @@
 @echo off
-rem TEDDY: двойной клик запускает чат. Окно не закроется молча.
-chcp 65001 >nul
+rem TEDDY: zapusk dlya Windows. Bez ustanovki eshe chego-to.
+chcp 866 >nul
 set PYTHONUTF8=1
-where python >nul 2>nul
+python -c "import sys" >nul 2>nul
 if errorlevel 1 (
-  echo Python не найден. Установи его с python.org - галочка "Add to PATH" обязательна.
-  echo Потом запусти этот файл снова.
+  echo Python ne nayden. Ustanovi ego s python.org - galochka Add to PATH obyazatelna.
+  echo Zachem? Smotri fail README.txt.
   pause
   exit /b 1
 )
 python "%~dp0start.py" %*
-if errorlevel 1 (
+set "CODE=%ERRORLEVEL%"
+if %CODE% neq 0 (
   echo.
-  echo Что-то пошло не так. Попробуй: python start.py doctor
+  echo Chto-to poshlo ne tak. Poprobuy: python start.py doctor
   pause
 )
+exit /b %CODE%
