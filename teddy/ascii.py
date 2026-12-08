@@ -6,24 +6,33 @@
 * ``teen``    — уровни 3–5, подросток;
 * ``cryptic`` — уровни 6+, странная финальная форма.
 
-Модуль без внешних зависимостей. Анимация включается только в настоящем
-терминале; в пайпе/CI она молчит. Управление:
+Публичный API модуля сохранён: ``STAGES``, ``STAGE_NAMES``, ``PET_KINDS``,
+``STATES``, :func:`stage_for_level`, :func:`enabled` и класс :class:`Pet`
+с методами ``label()``, ``frames()``, ``render()``, ``show()``, ``play()``.
 
-* ``TEDDY_ASCII=0`` (или ``off``/``false``) — выключить анимацию;
-* ``TEDDY_ASCII=1`` (или ``on``/``true``)  — включить принудительно.
+Рисование вынесено в :mod:`teddy.render` (слои shadow → trail → body → fx),
+а ассеты/fallback — в :mod:`teddy.assets`. ``render()`` всегда отдаёт простой
+mono-текст без ANSI: он нужен для status, паспорта и тестов.
 
-Ширина рисунка не превышает 20 символов, чтобы не ломаться на узком
-терминале и на телефоне.
+Управление анимацией:
+
+* ``TEDDY_ASCII=0`` (или ``off``/``false``/``no``) — выключить;
+* ``TEDDY_ASCII=1`` (или ``on``/``true``)  — разрешить в tty;
+* вне tty ``play()`` молчит всегда, чтобы не сыпать ANSI в пайпы и CI.
+
+Ширина рисунка не превышает 20 символов, высота — 10 строк.
 """
 
 from __future__ import annotations
 
 import os
 import sys
-import time
 from typing import Iterable
 
-STAGES = ("baby", "teen", "cryptic")
+from . import assets
+from .render import Engine, _enable_ansi
+
+STAGES = assets.STAGES
 
 STAGE_NAMES = {
     "baby": "детёныш",
@@ -35,7 +44,7 @@ PET_KINDS = {
     "bear": "мишка",
 }
 
-STATES = ("idle", "think", "tool", "success", "error", "levelup")
+STATES = assets.STATES
 
 
 def stage_for_level(level: int) -> str:
@@ -51,214 +60,33 @@ def stage_for_level(level: int) -> str:
     return "baby"
 
 
-# --- Кадры -------------------------------------------------------------
-# Каждый кадр — многострочная строка. Внутри одного состояния кадры
-# выравниваются автоматически, поэтому ширина/высота могут отличаться.
+def enabled() -> bool:
+    """Показывать ли анимацию (учитывает ``TEDDY_ASCII`` и tty)."""
+    value = os.environ.get("TEDDY_ASCII")
+    if value is not None:
+        normalized = value.strip().lower()
+        if normalized in {"0", "false", "off", "no"}:
+            return False
+        if normalized in {"1", "true", "on", "yes"}:
+            return True
+    try:
+        return bool(sys.stdout.isatty())
+    except (AttributeError, ValueError):
+        return False
 
-_STAGE_FRAMES: dict[str, dict[str, list[str]]] = {
-    "baby": {
-        "idle": [
-            r"""
-    ___
-   /o o\
-   \ ^ /
-    \_/
-""",
-            r"""
-    ___
-   /- -\
-   \ ^ /
-    \_/
-""",
-        ],
-        "think": [
-            r"""
-    ___
-   /o o\    ?
-   \ ^ /   /
-    \_/
-""",
-        ],
-        "tool": [
-            r"""
-    ___
-   /o o\   [=]
-   \ ^ /
-    \_/
-""",
-        ],
-        "success": [
-            r"""
-    ___
-   /^ ^\   *
-   \ v /
-    \_/
-""",
-        ],
-        "error": [
-            r"""
-    ___
-   /o o\   ?
-   \ . /
-    \_/
-""",
-        ],
-        "levelup": [
-            r"""
-   \o/
-    ___
-   /^ ^\
-   \ v /
-    \_/
-""",
-        ],
-    },
-    "teen": {
-        "idle": [
-            r"""
-    ___
-   /o o\
-   \ ^ /
-   /| |\
-    | |
-    \_/
-""",
-            r"""
-    ___
-   /- -\
-   \ ^ /
-   /| |\
-    | |
-    \_/
-""",
-        ],
-        "think": [
-            r"""
-    ___
-   /o o\    ?
-   \ ^ /   /
-   /| |\
-    | |
-    \_/
-""",
-        ],
-        "tool": [
-            r"""
-    ___
-   /o o\   [=]
-   \ ^ /
-   /| |\
-    | |
-    \_/
-""",
-        ],
-        "success": [
-            r"""
-    ___
-   /^ ^\   *
-   \ v /
-   /| |\
-    | |
-    \_/
-""",
-        ],
-        "error": [
-            r"""
-    ___
-   /o o\   ?
-   \ . /
-   /| |\
-    | |
-    \_/
-""",
-        ],
-        "levelup": [
-            r"""
-   \o/   *
-    ___
-   /^ ^\
-   \ v /
-   /| |\
-    | |
-    \_/
-""",
-        ],
-    },
-    "cryptic": {
-        "idle": [
-            r"""
-   .-   -.
-  /o o o\
-  \  ^  /
-  /| | |\
- ~ | | | ~
-   \___/
-""",
-            r"""
-   .-   -.
-  /o - o\
-  \  ^  /
-  /| | |\
- ~ | | | ~
-   \___/
-""",
-        ],
-        "think": [
-            r"""
-   .-   -.
-  /o o o\    ?
-  \  ^  /   /
-  /| | |\
- ~ | | | ~
-   \___/
-""",
-        ],
-        "tool": [
-            r"""
-   .-   -.
-  /o o o\   [=]
-  \  ^  /
-  /| | |\
- ~ | | | ~
-   \___/
-""",
-        ],
-        "success": [
-            r"""
-   .-   -.
-  /^ ^ ^\   *
-  \  v  /
-  /| | |\
- ~ | | | ~
-   \___/
-""",
-        ],
-        "error": [
-            r"""
-   .-   -.
-  /o o o\   ?
-  \  .  /
-  /| | |\
- ~ | | | ~
-   \___/
-""",
-        ],
-        "levelup": [
-            r"""
-  \o/  .-   -.  *
-   /o o o\
-   \  ^  /
-   /| | |\
-  ~ | | | ~
-    \___/
-""",
-        ],
-    },
-}
+
+def _can_play() -> bool:
+    """Анимация реально возможна: включена и есть настоящий терминал."""
+    if not enabled():
+        return False
+    try:
+        return bool(sys.stdout.isatty())
+    except (AttributeError, ValueError):
+        return False
 
 
 def _normalize(frames: Iterable[str]) -> list[str]:
-    """Выровнять кадры по ширине и высоте, чтобы перерисовка не мерцала."""
+    """Старое поведение выравнивания (оставлено для совместимости)."""
     texts = [text.strip("\n") for text in frames]
     if not texts:
         return []
@@ -275,44 +103,6 @@ def _normalize(frames: Iterable[str]) -> list[str]:
     return aligned
 
 
-def enabled() -> bool:
-    """Показывать ли анимацию."""
-    value = os.environ.get("TEDDY_ASCII")
-    if value is not None:
-        normalized = value.strip().lower()
-        if normalized in {"0", "false", "off", "no"}:
-            return False
-        if normalized in {"1", "true", "on", "yes"}:
-            return True
-    try:
-        return bool(sys.stdout.isatty())
-    except (AttributeError, ValueError):
-        return False
-
-
-_ANSI_READY = False
-
-
-def _enable_ansi() -> None:
-    """Включить ANSI-последовательности в консоли Windows."""
-    global _ANSI_READY
-    if _ANSI_READY:
-        return
-    _ANSI_READY = True
-    if os.name != "nt":
-        return
-    try:
-        import ctypes
-
-        kernel32 = ctypes.windll.kernel32
-        handle = kernel32.GetStdHandle(-11)
-        mode = ctypes.c_uint32()
-        if kernel32.GetConsoleMode(handle, ctypes.byref(mode)):
-            kernel32.SetConsoleMode(handle, mode.value | 0x0004)
-    except Exception:
-        pass
-
-
 class Pet:
     """Питомец: кадры, стадии и анимация."""
 
@@ -327,6 +117,14 @@ class Pet:
         self.name = (name or "Тедди").strip() or "Тедди"
         self.level = int(level)
         self.stage = stage if stage in STAGES else stage_for_level(self.level)
+        self._engine_cache: Engine | None = None
+
+    @property
+    def engine(self) -> Engine:
+        """Движок для текущей стадии (создаётся лениво)."""
+        if self._engine_cache is None:
+            self._engine_cache = Engine(self.kind, self.stage)
+        return self._engine_cache
 
     def label(self) -> str:
         """Человеческое описание питомца."""
@@ -335,13 +133,12 @@ class Pet:
         return f"{kind_name} {self.name} ({stage_name})"
 
     def frames(self, state: str = "idle") -> list[str]:
-        """Готовые кадры для состояния."""
-        stage_data = _STAGE_FRAMES.get(self.stage) or _STAGE_FRAMES["baby"]
-        raw = stage_data.get(state) or stage_data["idle"]
-        return _normalize(raw)
+        """Готовые mono-кадры тела для состояния (без ANSI)."""
+        state = state if state in STATES else "idle"
+        return [frame.text() for frame in self.engine.frames(state)]
 
     def render(self, state: str = "idle", frame: int = 0) -> str:
-        """Один статичный кадр."""
+        """Один статичный mono-кадр без ANSI (для status/паспорта/тестов)."""
         frames = self.frames(state)
         if not frames:
             return ""
@@ -353,30 +150,24 @@ class Pet:
         if frame:
             print(frame)
 
-    def play(self, state: str = "idle", cycles: int = 1, delay: float = 0.12) -> None:
-        """Проиграть анимацию состояния. Вне терминала — молчит."""
-        if not enabled():
+    def play(
+        self,
+        state: str = "idle",
+        cycles: int = 1,
+        delay: float = 0.12,
+    ) -> None:
+        """Проиграть цветную анимацию. Вне tty — молчит.
+
+        ``delay`` оставлен для совместимости со старыми вызовами; актуальные
+        задержки берутся из art-bible §3 (и ``d`` кадра ассета), но не быстрее
+        90 мс. Одноразовые состояния (think/tool/success/error/levelup)
+        проигрываются процедурным fx-таймлайном и завершаются idle-кадром.
+        """
+        if not _can_play():
             return
 
-        frames = self.frames(state)
-        if not frames:
-            return
-
-        _enable_ansi()
-        height = frames[0].count("\n") + 1
         try:
-            delay = max(0.0, float(delay))
-        except (TypeError, ValueError):
-            delay = 0.12
-
-        try:
-            for cycle in range(max(1, int(cycles))):
-                for index, frame in enumerate(frames):
-                    if index or cycle:
-                        sys.stdout.write(f"\033[{height}A")
-                    for line in frame.split("\n"):
-                        sys.stdout.write("\033[2K" + line + "\n")
-                    sys.stdout.flush()
-                    time.sleep(delay)
+            _enable_ansi()
+            self.engine.play(state, cycles=cycles, stream=sys.stdout)
         except (OSError, ValueError):
             return

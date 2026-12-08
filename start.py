@@ -88,6 +88,7 @@ HELP_TEXT = """TEDDY — твой ИИ-питомец.
   python start.py character   настроить имя и характер Тедди
   python start.py passport    создать паспорт питомца
   python start.py pet         показать и переименовать питомца
+  python start.py --no-anim   без анимации (или TEDDY_ASCII=0)
   python start.py help        эта справка
   python start.py --selftest  самопроверка проекта
 
@@ -687,14 +688,18 @@ def _selftest() -> int:
                 and stage_for_level(3) == "teen"
                 and stage_for_level(6) == "cryptic"
             )
-            pet = Pet("bear", "Тест", level=6)
-            text = pet.render("success")
-            render_ok = bool(text.strip()) and "___" in text
+            render_ok = True
+            for level in (0, 3, 6):
+                pet = Pet("bear", "Тест", level=level)
+                if not pet.render("success").strip():
+                    render_ok = False
+                if not pet.render("idle").strip():
+                    render_ok = False
 
             old = os.environ.get("TEDDY_ASCII")
             os.environ["TEDDY_ASCII"] = "0"
             try:
-                pet.play("idle")
+                Pet("bear", "Тест", level=6).play("idle")
             finally:
                 if old is None:
                     os.environ.pop("TEDDY_ASCII", None)
@@ -702,6 +707,59 @@ def _selftest() -> int:
                     os.environ["TEDDY_ASCII"] = old
 
             return stages_ok and render_ok, ""
+
+        def test_render_engine() -> tuple[bool, str]:
+            from teddy import assets
+            from teddy.render import Canvas, Engine, Trail
+
+            ok = True
+            problems: list[str] = []
+
+            for stage in assets.STAGES:
+                engine = Engine("bear", stage, tier="mono")
+                frame = engine.frame("idle", 0)
+                if frame.source not in {"asset", "fallback"} or not frame.rows:
+                    ok = False
+                    problems.append(f"{stage}: нет кадра")
+
+                for state in assets.STATES:
+                    try:
+                        canvas = engine.compose(state, 0)
+                        lines = engine.render_lines(canvas, tier="mono")
+                        if not any(line.strip() for line in lines):
+                            ok = False
+                            problems.append(f"{stage}/{state}: пусто")
+                    except Exception as exc:
+                        ok = False
+                        problems.append(f"{stage}/{state}: {exc}")
+
+                trail = Trail(stage, "mono")
+                trail.update({(1, 1), (2, 1), (3, 1)}, "idle", 0)
+                trail.update({(1, 1), (2, 1)}, "tool", 1)
+                if not trail.cells:
+                    ok = False
+                    problems.append(f"{stage}: шлейф не родился")
+                canvas = Canvas(10, 5)
+                trail.draw(canvas)
+                if not any(cell.char != " " for row in canvas.grid for cell in row):
+                    ok = False
+                    problems.append(f"{stage}: шлейф не рисуется")
+
+            if any(value < assets.MIN_DELAY for value in assets.TIMINGS.values()):
+                ok = False
+                problems.append("задержка быстрее 90 мс")
+
+            old = os.environ.get("TEDDY_ASCII")
+            os.environ["TEDDY_ASCII"] = "0"
+            try:
+                Pet("bear", "Тест", level=6).play("levelup")
+            finally:
+                if old is None:
+                    os.environ.pop("TEDDY_ASCII", None)
+                else:
+                    os.environ["TEDDY_ASCII"] = old
+
+            return ok, "; ".join(problems)
 
         check("1. MockBrain отвечает без сети", test_mock_text)
         check("2. Калькулятор считает 2+2", test_calculator)
@@ -717,6 +775,7 @@ def _selftest() -> int:
         check("12. Характер превращается в системный промпт", test_persona_prompt)
         check("13. Паспорт питомца создаётся", test_passport)
         check("14. ASCII-питомец рисуется и растёт", test_ascii)
+        check("15. Движок, слои и fallback работают", test_render_engine)
 
     passed = sum(1 for _, ok, _ in results if ok)
     total = len(results)
@@ -733,7 +792,12 @@ def _selftest() -> int:
 
 
 def main(argv: list[str]) -> int:
-    if "--selftest" in argv:
+    args = list(argv)
+    if "--no-anim" in args:
+        os.environ["TEDDY_ASCII"] = "0"
+        args = [item for item in args if item != "--no-anim"]
+
+    if "--selftest" in args:
         return _selftest()
 
     data = ensure_files(ROOT)
@@ -741,7 +805,7 @@ def main(argv: list[str]) -> int:
     memory = data["memory"]
     state = data["state"]
 
-    command = argv[1].strip().lower() if len(argv) > 1 else ""
+    command = args[1].strip().lower() if len(args) > 1 else ""
 
     if command in ("check", "проверка", "проверить"):
         return cmd_check(ROOT, config, state)
@@ -762,7 +826,7 @@ def main(argv: list[str]) -> int:
     if command in ("", "chat", "чат"):
         return cmd_chat(ROOT, config, memory, state)
 
-    ui.error(f"я не знаю команду «{argv[1]}».")
+    ui.error(f"я не знаю команду «{args[1]}».")
     print()
     return cmd_help()
 

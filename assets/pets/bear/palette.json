@@ -1,0 +1,124 @@
+{
+  "pet": "bear",
+  "comment": "Единая гибридная палитра TEDDY. База — направление A «Плюш» (стадии baby/teen); стадия cryptic переопределяет токены из направления C «Cursed-cute» через stage_overrides. ansi16 — SGR-код цвета переднего плана (30–37 обычные, 90–97 яркие); mono — null, цвет сбрасывается, форма обязана читаться символами (asset-format.md §6).",
+  "ansi16_legend": {
+    "30": "black",
+    "31": "red",
+    "33": "yellow / brown",
+    "35": "magenta",
+    "37": "white",
+    "90": "bright black",
+    "92": "bright green",
+    "95": "bright magenta",
+    "97": "bright white (15)"
+  },
+  "tokens": {
+    "FUR": {
+      "truecolor": "#E8C79E",
+      "x256": 223,
+      "ansi16": "33",
+      "mono": null,
+      "role": "мех, тело (A) / тело-зефир (C)",
+      "stage_overrides": {
+        "cryptic": {
+          "truecolor": "#D8CDEB",
+          "x256": 189,
+          "ansi16": "97",
+          "mono": null
+        }
+      }
+    },
+    "FUR_DARK": {
+      "truecolor": "#B98A5E",
+      "x256": 137,
+      "ansi16": "33",
+      "mono": null,
+      "role": "затенение, внутренний мех (A) / оплывшие края (C)",
+      "stage_overrides": {
+        "cryptic": {
+          "truecolor": "#A79BC8",
+          "x256": 140,
+          "ansi16": "90",
+          "mono": null
+        }
+      }
+    },
+    "INK": {
+      "truecolor": "#6E4A32",
+      "x256": 95,
+      "ansi16": "33",
+      "mono": null,
+      "role": "контур, морда, шов (A) / контур, тень контура (C)",
+      "stage_overrides": {
+        "cryptic": {
+          "truecolor": "#584A78",
+          "x256": 103,
+          "ansi16": "35",
+          "mono": null
+        }
+      }
+    },
+    "EYE": {
+      "truecolor": "#2B1D14",
+      "x256": 234,
+      "ansi16": "30",
+      "mono": null,
+      "role": "глаза-пуговки (A) / глубокие глаза (C)",
+      "stage_overrides": {
+        "cryptic": {
+          "truecolor": "#2E2440",
+          "x256": 236,
+          "ansi16": "30",
+          "mono": null
+        }
+      }
+    },
+    "ACCENT": {
+      "truecolor": "#E25B64",
+      "x256": 167,
+      "ansi16": "31",
+      "mono": null,
+      "role": "шарф teen (A) / третий глаз cryptic (C)",
+      "stage_overrides": {
+        "cryptic": {
+          "truecolor": "#9FF0D2",
+          "x256": 122,
+          "ansi16": "92",
+          "mono": null
+        }
+      }
+    },
+    "AURA": {
+      "truecolor": "#FFE9C9",
+      "x256": 229,
+      "ansi16": "37",
+      "mono": null,
+      "role": "искры, звёзды — эффект-слой движка (A) / ореол (C)",
+      "stage_overrides": {
+        "cryptic": {
+          "truecolor": "#F5EFFF",
+          "x256": 255,
+          "ansi16": "97",
+          "mono": null
+        }
+      }
+    },
+    "SHADOW": {
+      "truecolor": "#8C8C8C",
+      "x256": 245,
+      "ansi16": "90",
+      "mono": null,
+      "role": "тень, шлейф — слои движка (A) / оторванная тень (C)",
+      "stage_overrides": {
+        "cryptic": {
+          "truecolor": "#4A4458",
+          "x256": 240,
+          "ansi16": "90",
+          "mono": null
+        }
+      }
+    }
+  },
+  "cascade": "truecolor → 256 → 16 → mono; терминал определяется по COLORTERM/TERM/stdout.tty (asset-format.md §6)",
+  "light_background_note": "На светлом фоне темнеет INK, AURA деградирует в INK; проверять превью на обоих фонах (art-bible §7)."
+}
