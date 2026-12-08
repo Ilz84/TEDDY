@@ -28,7 +28,6 @@ TEDDY — это «закваска»: минимальный работающи
 ### Android (Termux) / Linux
 
 ```
-cd teddy
 python3 start.py
 ```
 

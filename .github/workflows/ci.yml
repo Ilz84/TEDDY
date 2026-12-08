@@ -57,7 +57,37 @@ jobs:
       - name: Самопроверка (18/18)
         run: python start.py --selftest
 
-      # Doctor должен быть доволен и в неинтерактивном терминале:
-      # отсутствие TTY — это ВНИМАНИЕ, а не FAIL, код выхода обязан быть 0.
+      # Диагностика окружения
       - name: Диагностика окружения
         run: python start.py doctor
+
+  # Главный артефакт адресата — start.bat: если он сломан, ребёнок на
+  # Windows не запустится вовсе. Проверяем его в реальном cmd на windows-runner.
+  windows-bat:
+    name: start.bat (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Установка Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Самопроверка через start.bat
+        shell: cmd
+        run: start.bat --selftest
+
+      - name: Ветка «Python не найден» даёт код 1
+        shell: cmd
+        run: |
+          set PATH=%SystemRoot%\system32;%SystemRoot%
+          call start.bat --selftest
+          if %ERRORLEVEL% EQU 0 (
+            echo ОШИБКА: ожидали код 1 без Python в PATH, получили 0.
+            exit /b 1
+          )
+          echo ОК: без Python код возврата 1, как ожидалось.

@@ -14,9 +14,10 @@
        в копии по пути с кириллицей.
 
 Запуск:
-    uv run --python 3.11 python tools/build_windows.py
-    uv run --python 3.11 python tools/build_windows.py --check   (только тесты)
-    uv run --python 3.11 python tools/build_windows.py --no-smoke (только сборка)
+    python tools/build_windows.py                (нужен любой Python 3.10+)
+    python tools/build_windows.py --check        (только тесты)
+    python tools/build_windows.py --no-smoke     (только сборка)
+    Для разработчика: то же через uv run --python 3.11 python ...
 
 Зависимости: только стандартная библиотека.
 """
