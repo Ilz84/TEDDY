@@ -36,6 +36,7 @@ from teddy.state import BADGES, State  # noqa: E402
 from teddy.tools import TOOL_SCHEMAS, Toolbox  # noqa: E402
 from teddy.ascii import PET_KINDS, STAGE_NAMES, Pet, stage_for_level  # noqa: E402
 from teddy import ui  # noqa: E402
+from teddy.doctor import run_doctor  # noqa: E402
 
 NEXT_STEPS: dict[int, str] = {
     0: "Напиши Тедди что-нибудь в чате, а потом выполни: python start.py check",
@@ -77,6 +78,11 @@ NEXT_STEPS: dict[int, str] = {
     ),
 }
 
+DOCTOR_INTRO = (
+    "Проверяю твоего Тедди: окружение, файлы и мозг. "
+    "Если что-то сломано — подскажу, как починить."
+)
+
 HELP_TEXT = """TEDDY — твой ИИ-питомец.
 
 Команды:
@@ -88,9 +94,12 @@ HELP_TEXT = """TEDDY — твой ИИ-питомец.
   python start.py character   настроить имя и характер Тедди
   python start.py passport    создать паспорт питомца
   python start.py pet         показать и переименовать питомца
+  python start.py doctor      проверить, что всё готово к игре
   python start.py --no-anim   без анимации (или TEDDY_ASCII=0)
   python start.py help        эта справка
   python start.py --selftest  самопроверка проекта
+
+Если что-то не работает: python start.py doctor (чинит файлы: doctor --fix).
 
 Можно запускать и одним кликом: start.bat (Windows) или start.sh (Termux/Linux).
 
@@ -197,6 +206,64 @@ _BRAIN_ERROR_MARKERS = (
     "Проверь ключ",
     "Проверь, что",
 )
+
+# Сколько секунд ждать локальный Ollama при онбординге: ребёнок не должен
+# смотреть в зависший терминал.
+_ONBOARD_PROBE_TIMEOUT = 1.5
+
+
+def probe_ollama(config: dict, timeout: float = _ONBOARD_PROBE_TIMEOUT) -> bool:
+    """Живой ли локальный Ollama из config (быстрая проверка /api/tags)."""
+    url = str(config.get("ollama_url") or "http://localhost:11434").rstrip("/")
+    try:
+        import urllib.request
+
+        with urllib.request.urlopen(url + "/api/tags", timeout=timeout):
+            return True
+    except Exception:
+        return False
+
+
+def onboard_brain(root: Path, config: dict) -> dict:
+    """Онбординг «один шаг»: сам выбираем лучший доступный мозг.
+
+    Ollama отвечает → ollama; иначе демо-режим (mock). Ничего не спрашиваем,
+    решение записываем в config.json и объясняем ребёнку.
+    """
+    if str(config.get("backend") or "").strip().lower() == "ollama":
+        return config  # уже выбран, не трогаем
+
+    if probe_ollama(config):
+        config["backend"] = "ollama"
+        _save_config(root, config)
+        ui.info("Нашёл локальный мозг Ollama — включаю его!")
+    else:
+        config["backend"] = "mock"
+        _save_config(root, config)
+        ui.info("Работаю в демо-режиме: считать примеры умею и без интернета.")
+        ui.info("Когда захочешь настоящий ИИ-мозг: python start.py brain")
+    return config
+
+
+def onboard_brain(root: Path, config: dict) -> dict:
+    """Онбординг «один шаг»: сам выбираем лучший доступный мозг.
+
+    Ollama отвечает → ollama; иначе демо-режим (mock). Ничего не спрашиваем,
+    решение записываем в config.json и объясняем ребёнку.
+    """
+    if str(config.get("backend") or "").strip().lower() == "ollama":
+        return config  # уже выбран, не трогаем
+
+    if probe_ollama(config):
+        config["backend"] = "ollama"
+        _save_config(root, config)
+        ui.info("Нашёл локальный мозг Ollama — включаю его!")
+    else:
+        config["backend"] = "mock"
+        _save_config(root, config)
+        ui.info("Работаю в демо-режиме: считать примеры умею и без интернета.")
+        ui.info("Когда захочешь настоящий ИИ-мозг: python start.py brain")
+    return config
 
 
 def _save_config(root: Path, config: dict) -> None:
@@ -378,6 +445,10 @@ def cmd_passport(root: Path, config: dict, state: State) -> int:
 
 def cmd_chat(root: Path, config: dict, memory: Memory, state: State) -> int:
     config = _ensure_pet_identity(root, config)
+    if not state.get("onboarded"):
+        config = onboard_brain(root, config)
+        state.set("onboarded", True)
+        state.save()
     pet = _make_pet(config, state)
     pet_name = pet.name
 
@@ -499,6 +570,15 @@ def cmd_pet(root: Path, config: dict, state: State) -> int:
 
 def cmd_help() -> int:
     print(HELP_TEXT)
+    return 0
+
+
+def cmd_doctor(root: Path, fix: bool = False) -> int:
+    """Диагностика окружения; с --fix чинит повреждённые файлы."""
+    ui.info(DOCTOR_INTRO)
+    if run_doctor(root, fix=fix):
+        return 1
+    ui.info("Готов играть: python start.py")
     return 0
 
 
@@ -761,6 +841,40 @@ def _selftest() -> int:
 
             return ok, "; ".join(problems)
 
+        def test_doctor() -> tuple[bool, str]:
+            from teddy.doctor import run_doctor
+
+            quest_root = temp_root / "doctor"
+            quest_root.mkdir()
+            code = run_doctor(quest_root)
+            # config/state/memory отсутствуют — это норма, врач должен быть доволен.
+            broken = quest_root / "state.json"
+            broken.write_text("{сломанный json", encoding="utf-8")
+            code_broken = run_doctor(quest_root, fix=True)
+            healed = False
+            try:
+                json.loads(broken.read_text(encoding="utf-8"))
+                healed = (quest_root / "state.json.bak").exists()
+            except (OSError, ValueError):
+                healed = False
+            return code == 0 and code_broken == 0 and healed, f"fix={healed}"
+
+        def test_onboarding() -> tuple[bool, str]:
+            quest_root = temp_root / "onboard"
+            quest_root.mkdir()
+            # Заведомо мёртвый адрес: тест не зависит от того, есть ли
+            # Ollama на машине разработчика.
+            config = dict(DEFAULT_CONFIG)
+            config["ollama_url"] = "http://127.0.0.1:9"  # discard-порт, всегда пусто
+            config = onboard_brain(quest_root, config)
+            saved = json.loads(
+                (quest_root / "config.json").read_text(encoding="utf-8")
+            )
+            return (
+                config.get("backend") == "mock"
+                and saved.get("backend") == "mock"
+            ), f"backend: {config.get('backend')}"
+
         check("1. MockBrain отвечает без сети", test_mock_text)
         check("2. Калькулятор считает 2+2", test_calculator)
         check("3. Песочница не пускает за пределы дома", test_sandbox)
@@ -776,6 +890,8 @@ def _selftest() -> int:
         check("13. Паспорт питомца создаётся", test_passport)
         check("14. ASCII-питомец рисуется и растёт", test_ascii)
         check("15. Движок, слои и fallback работают", test_render_engine)
+        check("16. Doctor проверяет и чинит файлы", test_doctor)
+        check("17. Онбординг сам выбирает мозг и сохраняет выбор", test_onboarding)
 
     passed = sum(1 for _, ok, _ in results if ok)
     total = len(results)
@@ -821,6 +937,8 @@ def main(argv: list[str]) -> int:
         return cmd_passport(ROOT, config, state)
     if command in ("pet", "питомец"):
         return cmd_pet(ROOT, config, state)
+    if command in ("doctor", "доктор", "диагностика"):
+        return cmd_doctor(ROOT, fix="--fix" in args)
     if command in ("help", "справка", "-h", "--help"):
         return cmd_help()
     if command in ("", "chat", "чат"):

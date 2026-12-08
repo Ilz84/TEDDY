@@ -18,6 +18,7 @@ DEFAULT_STATE: dict = {
     "multi_step": False,
     "persona_set": False,
     "packaged": False,
+    "onboarded": False,
 }
 
 BADGES: dict[int, str] = {
@@ -66,7 +67,7 @@ class State:
 
         self.data["talked"] = bool(loaded.get("talked", False))
 
-        for key in ("brain_tested", "used_tool", "multi_step", "persona_set", "packaged"):
+        for key in ("brain_tested", "used_tool", "multi_step", "persona_set", "packaged", "onboarded"):
             self.data[key] = bool(loaded.get(key, False))
 
     def save(self) -> None:
