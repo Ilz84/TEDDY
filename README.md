@@ -86,6 +86,6 @@ python start.py brain
 ## Лицензии и автор
 
 - Код: [MIT](LICENSE). Контент: CC BY-SA 4.0 (см. [NOTICE](NOTICE)).
-- Автор: `Ilz84`.
+- Автор: Илья Сергеевич Химин (`Ilz84`).
 - Как цитировать: [CITATION.cff](CITATION.cff).
 - Приватность: [PRIVACY.md](PRIVACY.md).

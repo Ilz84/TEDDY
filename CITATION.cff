@@ -3,7 +3,9 @@ message: "Если используете TEDDY в обучении или пу�
 title: "TEDDY — вырасти своего ИИ-помощника"
 type: software
 authors:
-  - family-names: "Ilz84"
+  - family-names: "Химин"
+    given-names: "Илья Сергеевич"
+    alias: "Ilz84"
 license: MIT
 version: 1.0.0
 date-released: 2026-12-08
