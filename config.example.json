@@ -1,5 +1,6 @@
 {
-  "_comment": "backend: mock | ollama | cloud. cloud_api_key вводится только локально и не попадает в git.",
+  "_comment": "backend: mock | ollama | cloud. pet_kind: bear (кот/лиса появятся позже). cloud_api_key вводится только локально и не попадает в git.",
+  "pet_kind": "bear",
   "backend": "mock",
   "model": "qwen3.5:4b",
   "ollama_url": "http://localhost:11434",

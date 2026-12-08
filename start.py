@@ -12,6 +12,7 @@
 from __future__ import annotations
 
 import json
+import os
 import sys
 import tempfile
 from pathlib import Path
@@ -33,6 +34,7 @@ from teddy.loop import Agent  # noqa: E402
 from teddy.memory import Memory  # noqa: E402
 from teddy.state import BADGES, State  # noqa: E402
 from teddy.tools import TOOL_SCHEMAS, Toolbox  # noqa: E402
+from teddy.ascii import PET_KINDS, STAGE_NAMES, Pet, stage_for_level  # noqa: E402
 from teddy import ui  # noqa: E402
 
 NEXT_STEPS: dict[int, str] = {
@@ -85,6 +87,7 @@ HELP_TEXT = """TEDDY — твой ИИ-питомец.
   python start.py tools       показать инструменты Тедди
   python start.py character   настроить имя и характер Тедди
   python start.py passport    создать паспорт питомца
+  python start.py pet         показать и переименовать питомца
   python start.py help        эта справка
   python start.py --selftest  самопроверка проекта
 
@@ -132,6 +135,54 @@ def ensure_files(root: Path) -> dict:
 
 def _hint(level: int) -> str:
     return NEXT_STEPS.get(level, "Следующие уровни скоро появятся. Отдыхай и расти дальше!")
+
+
+# --- Питомец -----------------------------------------------------------
+
+
+def _persona(config: dict) -> dict:
+    persona = config.get("persona")
+    return persona if isinstance(persona, dict) else {}
+
+
+def _make_pet(config: dict, state: State) -> Pet:
+    """Собрать питомца под текущий уровень."""
+    persona = _persona(config)
+    return Pet(
+        kind=str(config.get("pet_kind") or "bear"),
+        name=str(persona.get("name") or "Тедди"),
+        level=int(state.get("level", 0)),
+    )
+
+
+def _ensure_pet_identity(root: Path, config: dict) -> dict:
+    """Первый запуск: спросить имя и вид питомца, сохранить в config.json."""
+    persona = _persona(config)
+    changed = False
+
+    if not str(persona.get("name") or "").strip():
+        try:
+            name = ui.ask("Как зовут твоего питомца? [Тедди]: ").strip()
+        except (EOFError, KeyboardInterrupt):
+            name = ""
+        persona["name"] = name or "Тедди"
+        config["persona"] = persona
+        changed = True
+
+    if not str(config.get("pet_kind") or "").strip():
+        print("Кого вырастим? 1 — мишка (готов), 2 — кот (скоро), 3 — лиса (скоро)")
+        try:
+            choice = ui.ask("Выбери 1/2/3 [1]: ").strip() or "1"
+        except (EOFError, KeyboardInterrupt):
+            choice = "1"
+        if choice != "1":
+            ui.info("Этот питомец ещё спит. Начнём с мишки — он уже готов!")
+        config["pet_kind"] = "bear"
+        changed = True
+
+    if changed:
+        _save_config(root, config)
+    return config
 
 
 # --- Мозг --------------------------------------------------------------
@@ -217,7 +268,7 @@ def cmd_brain(root: Path, config: dict, state: State) -> int:
     if ok:
         state.set("brain_tested", True)
         state.save()
-        ui.say(text[:200])
+        ui.say(text[:200], str(_persona(config).get("name") or "Тедди"))
         ui.info("Мозг работает! Выполни: python start.py check")
     else:
         ui.error(text)
@@ -267,7 +318,8 @@ def cmd_character(root: Path, config: dict, state: State) -> int:
 
     ui.say(
         f"Готово! Теперь меня зовут {persona['name']}, "
-        f"характер — {persona['character']}."
+        f"характер — {persona['character']}.",
+        persona["name"],
     )
     ui.info("Поговори со мной: python start.py. Потом проверь: python start.py check")
     return 0
@@ -281,6 +333,8 @@ def _write_passport(root: Path, config: dict, state: State) -> Path:
     name = str(persona.get("name") or "Тедди")
     character = str(persona.get("character") or "дружелюбный")
     favorite = str(persona.get("favorite") or "—")
+    pet_kind = PET_KINDS.get(str(config.get("pet_kind") or "bear"), "питомец")
+    stage = STAGE_NAMES.get(stage_for_level(int(state.get("level", 0))), "")
     badges = state.get("badges", [])
     badge_text = (
         ", ".join("«" + str(item) + "»" for item in badges) if badges else "пока нет"
@@ -289,6 +343,8 @@ def _write_passport(root: Path, config: dict, state: State) -> Path:
     lines = [
         "Паспорт питомца TEDDY",
         "Имя: " + name,
+        "Питомец: " + pet_kind,
+        "Стадия: " + stage,
         "Характер: " + character,
         "Любимая тема: " + favorite,
         "Уровень: " + str(state.get("level", 0)),
@@ -310,7 +366,7 @@ def cmd_passport(root: Path, config: dict, state: State) -> int:
 
     state.set("packaged", True)
     state.save()
-    ui.say("Паспорт Тедди готов!")
+    ui.say("Паспорт готов!", name)
     ui.info("Файл: " + str(path))
     ui.info("Проверь уровень: python start.py check")
     return 0
@@ -320,6 +376,10 @@ def cmd_passport(root: Path, config: dict, state: State) -> int:
 
 
 def cmd_chat(root: Path, config: dict, memory: Memory, state: State) -> int:
+    config = _ensure_pet_identity(root, config)
+    pet = _make_pet(config, state)
+    pet_name = pet.name
+
     brain = make_brain(config)
     toolbox = Toolbox(root)
     agent = Agent(
@@ -331,7 +391,8 @@ def cmd_chat(root: Path, config: dict, memory: Memory, state: State) -> int:
     )
 
     ui.banner()
-    ui.say("Привет! Я Тедди, твой питомец. Напиши мне что-нибудь!")
+    pet.play("idle", cycles=1, delay=0.1)
+    ui.say(f"Привет! Я {pet_name}, твой питомец. Напиши мне что-нибудь!", pet_name)
     ui.info(
         "Я живу на уровне " + str(state.get("level", 0))
         + ". Подсказка: " + _hint(state.get("level", 0))
@@ -344,18 +405,20 @@ def cmd_chat(root: Path, config: dict, memory: Memory, state: State) -> int:
             text = ui.ask()
         except (EOFError, KeyboardInterrupt):
             print()
-            ui.info("Пока-пока! Тедди будет скучать.")
+            ui.info(f"Пока-пока! {pet_name} будет скучать.")
             break
 
         if not text.strip():
             continue
 
         if text.strip().lower() in {"выход", "exit", "quit", "q"}:
-            ui.info("Пока-пока! Тедди будет скучать.")
+            ui.info(f"Пока-пока! {pet_name} будет скучать.")
             break
 
+        pet.play("think", cycles=1, delay=0.08)
         reply = agent.run(text)
-        ui.say(reply)
+        ui.say(reply, pet_name)
+        pet.play("idle", cycles=1, delay=0.08)
 
         memory.save()
         state.save()
@@ -363,31 +426,40 @@ def cmd_chat(root: Path, config: dict, memory: Memory, state: State) -> int:
     return 0
 
 
-def cmd_check(root: Path, state: State) -> int:
+def cmd_check(root: Path, config: dict, state: State) -> int:
     level = int(state.get("level", 0))
+    pet_before = _make_pet(config, state)
     ui.info(f"Проверяю уровень {level}…")
     passed, message = run_check(level, root, state)
 
     if not passed:
+        pet_before.play("error", cycles=1, delay=0.1)
         ui.info(message)
         return 0
 
+    pet_before.play("success", cycles=1, delay=0.1)
     ui.info(message)
     badge = BADGES.get(level)
     state.advance()
     state.save()
 
+    pet_after = _make_pet(config, state)
+    if pet_after.stage != pet_before.stage:
+        pet_after.play("levelup", cycles=2, delay=0.12)
+
     if badge:
-        ui.say(f"Новый бейдж: «{badge}»!")
+        ui.say(f"Новый бейдж: «{badge}»!", pet_after.name)
     new_level = int(state.get("level", 0))
     ui.info("Дальше: " + _hint(new_level))
     return 0
 
 
-def cmd_status(state: State) -> int:
+def cmd_status(config: dict, state: State) -> int:
     level = int(state.get("level", 0))
     badges = state.get("badges", [])
+    pet = _make_pet(config, state)
 
+    print("Питомец: " + pet.label())
     print("Уровень: " + str(level))
     if badges:
         print("Бейджи: " + ", ".join("«" + str(item) + "»" for item in badges))
@@ -395,9 +467,32 @@ def cmd_status(state: State) -> int:
         print("Бейджи: пока нет")
 
     if state.get("talked"):
-        print("Тедди уже слышал твой голос.")
+        print("Твой питомец уже слышал твой голос.")
 
+    pet.show("idle")
     ui.info("Подсказка: " + _hint(level))
+    return 0
+
+
+def cmd_pet(root: Path, config: dict, state: State) -> int:
+    """Показать питомца и дать ему новое имя."""
+    pet = _make_pet(config, state)
+    ui.info("Твой питомец: " + pet.label())
+    pet.play("idle", cycles=2, delay=0.12)
+
+    try:
+        name = ui.ask(f"Новое имя питомца [{pet.name}]: ").strip()
+    except (EOFError, KeyboardInterrupt):
+        name = ""
+
+    if name and name != pet.name:
+        persona = _persona(config)
+        persona["name"] = name
+        config["persona"] = persona
+        _save_config(root, config)
+        ui.say(f"Теперь меня зовут {name}!", name)
+    else:
+        ui.info("Имя не менял.")
     return 0
 
 
@@ -584,6 +679,30 @@ def _selftest() -> int:
             text = path.read_text(encoding="utf-8") if path.exists() else ""
             return ("Паспорт" in text and "Имя:" in text), ""
 
+        def test_ascii() -> tuple[bool, str]:
+            from teddy.ascii import Pet, stage_for_level
+
+            stages_ok = (
+                stage_for_level(0) == "baby"
+                and stage_for_level(3) == "teen"
+                and stage_for_level(6) == "cryptic"
+            )
+            pet = Pet("bear", "Тест", level=6)
+            text = pet.render("success")
+            render_ok = bool(text.strip()) and "___" in text
+
+            old = os.environ.get("TEDDY_ASCII")
+            os.environ["TEDDY_ASCII"] = "0"
+            try:
+                pet.play("idle")
+            finally:
+                if old is None:
+                    os.environ.pop("TEDDY_ASCII", None)
+                else:
+                    os.environ["TEDDY_ASCII"] = old
+
+            return stages_ok and render_ok, ""
+
         check("1. MockBrain отвечает без сети", test_mock_text)
         check("2. Калькулятор считает 2+2", test_calculator)
         check("3. Песочница не пускает за пределы дома", test_sandbox)
@@ -597,6 +716,7 @@ def _selftest() -> int:
         check("11. Агент делает несколько шагов", test_multistep)
         check("12. Характер превращается в системный промпт", test_persona_prompt)
         check("13. Паспорт питомца создаётся", test_passport)
+        check("14. ASCII-питомец рисуется и растёт", test_ascii)
 
     passed = sum(1 for _, ok, _ in results if ok)
     total = len(results)
@@ -624,9 +744,9 @@ def main(argv: list[str]) -> int:
     command = argv[1].strip().lower() if len(argv) > 1 else ""
 
     if command in ("check", "проверка", "проверить"):
-        return cmd_check(ROOT, state)
+        return cmd_check(ROOT, config, state)
     if command in ("status", "статус"):
-        return cmd_status(state)
+        return cmd_status(config, state)
     if command in ("brain", "мозг"):
         return cmd_brain(ROOT, config, state)
     if command in ("tools", "инструменты"):
@@ -635,6 +755,8 @@ def main(argv: list[str]) -> int:
         return cmd_character(ROOT, config, state)
     if command in ("passport", "паспорт"):
         return cmd_passport(ROOT, config, state)
+    if command in ("pet", "питомец"):
+        return cmd_pet(ROOT, config, state)
     if command in ("help", "справка", "-h", "--help"):
         return cmd_help()
     if command in ("", "chat", "чат"):

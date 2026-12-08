@@ -33,6 +33,7 @@ python3 start.py
 | `python start.py tools` | показать инструменты Тедди |
 | `python start.py character` | настроить имя и характер |
 | `python start.py passport` | создать паспорт питомца |
+| `python start.py pet` | показать и переименовать питомца |
 | `python start.py help` | справка |
 | `python start.py --selftest` | самопроверка проекта |
 
@@ -55,6 +56,21 @@ python3 start.py
 python3 teddy_home/hello.py     # Termux/Linux
 python teddy_home\hello.py      # Windows
 ```
+
+## Питомец
+
+При первом запуске Тедди спрашивает имя и вид питомца. Сейчас готов мишка;
+кот и лиса появятся позже.
+
+Питомец растёт вместе с уровнем:
+
+- **детёныш** — уровни 0–2;
+- **подросток** — уровни 3–5;
+- **странный** — уровни 6+ (та самая финальная форма).
+
+В терминале питомец рисуется ASCII-анимацией. Отключить или включить
+принудительно: `TEDDY_ASCII=0` / `TEDDY_ASCII=1`
+(на Windows — `set TEDDY_ASCII=0`).
 
 ## Для учителей
 

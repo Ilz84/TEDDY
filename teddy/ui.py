@@ -39,12 +39,12 @@ def banner() -> None:
    |_| |_____|____/|____/_/
 """
     print(_paint(art.strip("\n"), _CYAN))
-    print(_paint("  Твой ИИ-питомец по имени Тедди", _BOLD))
+    print(_paint("  Твой ИИ-питомец", _BOLD))
 
 
-def say(text: str) -> None:
-    """Сказать что-то от имени Тедди."""
-    print(_paint("Тедди: ", _CYAN) + str(text))
+def say(text: str, name: str = "Тедди") -> None:
+    """Сказать что-то от имени питомца."""
+    print(_paint(f"{name}: ", _CYAN) + str(text))
 
 
 def info(text: str) -> None:
