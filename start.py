@@ -414,7 +414,7 @@ def cmd_passport(root: Path, config: dict, state: State) -> int:
 
     state.set("packaged", True)
     state.save()
-    ui.say("Паспорт готов!", name)
+    ui.say("Паспорт готов!", config.get("persona", {}).get("name") or "Тедди")
     ui.info("Файл: " + str(path))
     ui.info("Проверь уровень: python start.py check")
     return 0
