@@ -155,38 +155,46 @@ def _check_teddy_home(root: Path) -> tuple[bool, str, str]:
 
 def _apply_fixes(root: Path) -> int:
     """Починить повреждённые json: бэкап .bak + пересоздание. Сколько починили."""
-    fixed = 0
+    broken: list[str] = []
     for name in _FIXABLE:
         path = root / f"{name}.json"
         if not path.exists():
             continue
         try:
-            json.loads(path.read_text(encoding="utf-8"))
-            continue  # файл в порядке
+            value = json.loads(path.read_text(encoding="utf-8"))
+            if isinstance(value, dict):
+                continue  # файл в порядке
         except (OSError, ValueError):
             pass
+        broken.append(name)
+
+    for name in broken:
+        path = root / f"{name}.json"
         try:
             backup = path.with_suffix(".json.bak")
             path.replace(backup)
-            fixed += 1
             print(f"FIXED — {name}.json уехал в {backup.name}, создам заново")
         except OSError as exc:
             print(f"Ой: не получилось забэкапить {name}.json ({exc})")
+            broken.remove(name)
 
-    if fixed:
-        _recreate_defaults(root)
-    return fixed
+    if broken:
+        _recreate_defaults(root, broken)
+    return len(broken)
 
 
-def _recreate_defaults(root: Path) -> None:
-    """Пересоздать config/state/memory как при первом запуске (ensure_files)."""
+def _recreate_defaults(root: Path, names: list[str]) -> None:
+    """Пересоздать перечисленные файлы (config/state/memory) как при первом запуске."""
     try:
-        (root / "config.json").write_text(
-            json.dumps(DEFAULT_CONFIG, ensure_ascii=False, indent=2),
-            encoding="utf-8",
-        )
-        State(root / "state.json").save()
-        Memory(root / "memory.json").save()
+        if "config" in names:
+            (root / "config.json").write_text(
+                json.dumps(DEFAULT_CONFIG, ensure_ascii=False, indent=2),
+                encoding="utf-8",
+            )
+        if "state" in names:
+            State(root / "state.json").save()
+        if "memory" in names:
+            Memory(root / "memory.json").save()
         print("FIXED — файлы пересозданы с настройками по умолчанию")
     except OSError as exc:
         print(f"Ой: не получилось пересоздать файлы ({exc})")

@@ -230,29 +230,9 @@ def onboard_brain(root: Path, config: dict) -> dict:
     Ollama отвечает → ollama; иначе демо-режим (mock). Ничего не спрашиваем,
     решение записываем в config.json и объясняем ребёнку.
     """
-    if str(config.get("backend") or "").strip().lower() == "ollama":
-        return config  # уже выбран, не трогаем
-
-    if probe_ollama(config):
-        config["backend"] = "ollama"
-        _save_config(root, config)
-        ui.info("Нашёл локальный мозг Ollama — включаю его!")
-    else:
-        config["backend"] = "mock"
-        _save_config(root, config)
-        ui.info("Работаю в демо-режиме: считать примеры умею и без интернета.")
-        ui.info("Когда захочешь настоящий ИИ-мозг: python start.py brain")
-    return config
-
-
-def onboard_brain(root: Path, config: dict) -> dict:
-    """Онбординг «один шаг»: сам выбираем лучший доступный мозг.
-
-    Ollama отвечает → ollama; иначе демо-режим (mock). Ничего не спрашиваем,
-    решение записываем в config.json и объясняем ребёнку.
-    """
-    if str(config.get("backend") or "").strip().lower() == "ollama":
-        return config  # уже выбран, не трогаем
+    backend = str(config.get("backend") or "").strip().lower()
+    if backend in ("ollama", "cloud"):
+        return config  # мозг уже выбран (в т.ч. вручную) — не трогаем
 
     if probe_ollama(config):
         config["backend"] = "ollama"
@@ -850,6 +830,15 @@ def _selftest() -> int:
             # config/state/memory отсутствуют — это норма, врач должен быть доволен.
             broken = quest_root / "state.json"
             broken.write_text("{сломанный json", encoding="utf-8")
+            # Здоровый config с настройкой ребёнка: --fix не имеет права его трогать.
+            healthy = quest_root / "config.json"
+            healthy.write_text(
+                json.dumps({**DEFAULT_CONFIG, "cloud_api_key": "ключ-ребёнка"}),
+                encoding="utf-8",
+            )
+            # Валидный JSON, но не объект: doctor ругался, но --fix пропускал.
+            notdict = quest_root / "memory.json"
+            notdict.write_text("[]", encoding="utf-8")
             code_broken = run_doctor(quest_root, fix=True)
             healed = False
             try:
@@ -857,7 +846,19 @@ def _selftest() -> int:
                 healed = (quest_root / "state.json.bak").exists()
             except (OSError, ValueError):
                 healed = False
-            return code == 0 and code_broken == 0 and healed, f"fix={healed}"
+            healthy_kept = json.loads(healthy.read_text(encoding="utf-8")).get(
+                "cloud_api_key"
+            ) == "ключ-ребёнка"
+            notdict_healed = isinstance(
+                json.loads(notdict.read_text(encoding="utf-8")), dict
+            ) and (quest_root / "memory.json.bak").exists()
+            return (
+                code == 0
+                and code_broken == 0
+                and healed
+                and healthy_kept
+                and notdict_healed
+            ), f"fix={healed}, здоровый цел={healthy_kept}, не-dict={notdict_healed}"
 
         def test_onboarding() -> tuple[bool, str]:
             quest_root = temp_root / "onboard"
@@ -874,6 +875,23 @@ def _selftest() -> int:
                 config.get("backend") == "mock"
                 and saved.get("backend") == "mock"
             ), f"backend: {config.get('backend')}"
+
+        def test_onboarding_cloud() -> tuple[bool, str]:
+            quest_root = temp_root / "onboard-cloud"
+            quest_root.mkdir()
+            # Настройка cloud не должна молча стираться онбордингом.
+            config = dict(DEFAULT_CONFIG)
+            config["backend"] = "cloud"
+            config["cloud_api_key"] = "ключ"
+            config["cloud_model"] = "модель"
+            config = onboard_brain(quest_root, config)
+            saved = json.loads(
+                (quest_root / "config.json").read_text(encoding="utf-8")
+            ) if (quest_root / "config.json").exists() else {}
+            return (
+                config.get("backend") == "cloud"
+                and not (quest_root / "config.json").exists()
+            ), f"backend: {config.get('backend')}, записей: {bool(saved)}"
 
         check("1. MockBrain отвечает без сети", test_mock_text)
         check("2. Калькулятор считает 2+2", test_calculator)
@@ -892,6 +910,7 @@ def _selftest() -> int:
         check("15. Движок, слои и fallback работают", test_render_engine)
         check("16. Doctor проверяет и чинит файлы", test_doctor)
         check("17. Онбординг сам выбирает мозг и сохраняет выбор", test_onboarding)
+        check("18. Онбординг не стирает настройку cloud", test_onboarding_cloud)
 
     passed = sum(1 for _, ok, _ in results if ok)
     total = len(results)
