@@ -1,0 +1,59 @@
+# TEDDY CI — автоматическая проверка каждого пуша и пулл-реквеста.
+# Зелёная галочка на коммите означает: код компилируется, самопроверка
+# проходит 18/18, а doctor не видит проблем в окружении.
+name: TEDDY CI
+
+on:
+  # Каждый пуш в master проверяем, чтобы регрессия не дошла до ребёнка.
+  push:
+    branches: [master]
+  # И каждый пулл-реквест — до того, как изменения попадут в master.
+  pull_request:
+
+# Воркфлоу только читает репозиторий: прав на запись ему не нужно.
+permissions:
+  contents: read
+
+concurrency:
+  # Новый пуш в ту же ветку отменяет предыдущий прогон: не тратим минуты зря.
+  group: teddy-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # В runner локаль может быть C, и тогда Python не сможет напечатать
+  # русский текст (файлы проекта в UTF-8). Фиксируем кодировку явно.
+  PYTHONIOENCODING: utf-8
+  PYTHONUTF8: "1"
+
+jobs:
+  selftest:
+    name: Python ${{ matrix.python-version }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      # Одна упавшая версия Python не должна скрывать результат второй.
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12"]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Установка Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      # Быстрый барьер: ловит синтаксические ошибки раньше, чем самопроверка.
+      - name: Компиляция всех модулей
+        run: python -m compileall -q start.py teddy
+
+      # Главная проверка: 18 сценариев игры на чистом окружении.
+      - name: Самопроверка (18/18)
+        run: python start.py --selftest
+
+      # Doctor должен быть доволен и в неинтерактивном терминале:
+      # отсутствие TTY — это ВНИМАНИЕ, а не FAIL, код выхода обязан быть 0.
+      - name: Диагностика окружения
+        run: python start.py doctor

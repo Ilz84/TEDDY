@@ -10,6 +10,10 @@ __pycache__/
 .venv/
 venv/
 
+# Сборка портативной версии (tools/build_windows.py)
+.dist/
+.cache/build/
+
 # ОС и редакторы
 .DS_Store
 Thumbs.db

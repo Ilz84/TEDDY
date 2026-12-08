@@ -41,7 +41,8 @@ def _check_python() -> tuple[bool, str, str]:
     if sys.version_info < (3, 9):
         return _fail(
             "Python 3.9+",
-            f"у тебя {version}. Обнови Python или запусти TEDDY через uv.",
+            f"у тебя {version}. Попроси взрослого установить Python 3.9 или "
+            "новее с python.org (галочка \"Add to PATH\" обязательна!).",
         )
     return _ok(f"Python {version}")
 
@@ -141,7 +142,7 @@ def _check_brain(config: dict) -> tuple[bool, str, str]:
             )
         return _ok("Мозг (cloud)", f"ключ и модель указаны ({model})")
 
-    return _warn("Мозг", f"неизвестный backend «{backend}» — будет работать демо-режим")
+    return _warn("Мозг", f"в настройках мозга записано что-то незнакомое («{backend}») — пока включу учебный режим")
 
 
 def _check_teddy_home(root: Path) -> tuple[bool, str, str]:
@@ -219,7 +220,7 @@ def run_doctor(root: Path, fix: bool = False) -> int:
         if note.startswith("ВНИМАНИЕ"):
             total_warn += 1
         results.append(result)
-        print(("PASS" if ok else "FAIL") + " — " + name + (f" ({note})" if note else ""))
+        print(("✓ готово" if ok else "✗ проблема") + " — " + name + (f" ({note})" if note else ""))
 
     add(_check_python())
     add(_check_terminal())
@@ -241,7 +242,11 @@ def run_doctor(root: Path, fix: bool = False) -> int:
         print("Итог: " + verdict)
         return 0
 
-    print(f"Итог: найдено проблем: {total_fail}. Запусти чинилку: python start.py doctor --fix")
+    print(
+        f"Итог: нашёл {total_fail} проблем(ы). Сначала попробуй: "
+        "python start.py doctor --fix — он починит файлы сам. "
+        "Если не помогло — покажи взрослому этот текст целиком."
+    )
     if not ui._colors_enabled():
         return 1
     return 1

@@ -241,8 +241,8 @@ def onboard_brain(root: Path, config: dict) -> dict:
     else:
         config["backend"] = "mock"
         _save_config(root, config)
-        ui.info("Работаю в демо-режиме: считать примеры умею и без интернета.")
-        ui.info("Когда захочешь настоящий ИИ-мозг: python start.py brain")
+        ui.info("Я работаю в учебном режиме: понимаю команды и примеры даже без интернета.")
+        ui.info("Когда захочешь настоящий ИИ-мозг — набери: python start.py brain")
     return config
 
 
@@ -278,7 +278,7 @@ def _probe_brain(config: dict) -> tuple[bool, str]:
 
 def cmd_brain(root: Path, config: dict, state: State) -> int:
     print("Текущий мозг: " + str(config.get("backend", "mock")))
-    print("  1 — демо-мозг (mock): без интернета, для тренировки")
+    print("  1 — учебный режим (mock): без интернета, для тренировки")
     print("  2 — локальный (Ollama): модель на твоём компьютере")
     print("  3 — облачный (cloud): нужен ключ и интернет, ключ даёт взрослый")
     try:
@@ -444,7 +444,7 @@ def cmd_chat(root: Path, config: dict, memory: Memory, state: State) -> int:
 
     ui.banner()
     pet.play("idle", cycles=1, delay=0.1)
-    ui.say(f"Привет! Я {pet_name}, твой питомец. Напиши мне что-нибудь!", pet_name)
+    ui.say(f"Привет! Я {pet_name}, твой питомец. Напиши мне «привет» — я отвечу!", pet_name)
     ui.info(
         "Я живу на уровне " + str(state.get("level", 0))
         + ". Подсказка: " + _hint(state.get("level", 0))
