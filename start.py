@@ -1067,6 +1067,97 @@ def _selftest() -> int:
                 f"ассеты={assets_ok}",
             )
 
+        def test_command_builtins() -> tuple[bool, str]:
+            box = Toolbox(temp_root)
+            home = temp_root / "builtins"
+            home.mkdir()
+            (home / "note.txt").write_text("привет из файла", encoding="utf-8")
+
+            echo = box.run("run_command", {"cmd": "echo привет"})
+            pwd = box.run("run_command", {"cmd": "pwd"})
+            whoami = box.run("run_command", {"cmd": "whoami"})
+            listing_dir = box.run("run_command", {"cmd": "dir builtins"})
+            listing_ls = box.run("run_command", {"cmd": "ls builtins"})
+            cat = box.run("run_command", {"cmd": "cat builtins/note.txt"})
+            typ = box.run("run_command", {"cmd": "type builtins/note.txt"})
+            unknown = box.run("run_command", {"cmd": "rm -rf /"})
+
+            ok = (
+                echo.strip() == "привет"
+                and bool(pwd.strip())
+                and bool(whoami.strip())
+                and "note.txt" in listing_dir
+                and "note.txt" in listing_ls
+                and "привет из файла" in cat
+                and "привет из файла" in typ
+                and "не входит" in unknown
+            )
+            return (
+                ok,
+                f"echo={echo!r}, pwd={bool(pwd)}, whoami={bool(whoami)}, "
+                f"dir={listing_dir == listing_ls}, cat={cat == typ}, "
+                f"чужое={unknown}",
+            )
+
+        def test_command_sandbox() -> tuple[bool, str]:
+            box = Toolbox(temp_root)
+            home = temp_root / "sandbox_home"
+            home.mkdir()
+            (home / "inside.txt").write_text("внутри дома", encoding="utf-8")
+
+            inside_cat = box.run(
+                "run_command", {"cmd": "cat sandbox_home/inside.txt"}
+            )
+            inside_type = box.run(
+                "run_command", {"cmd": "type sandbox_home/inside.txt"}
+            )
+            escape = box.run("run_command", {"cmd": "cat ../outside.txt"})
+
+            outside = temp_root.parent / "teddy_outside_secret.txt"
+            absolute = box.run("run_command", {"cmd": f'cat "{outside}"'})
+
+            ok = (
+                "внутри дома" in inside_cat
+                and "внутри дома" in inside_type
+                and "не умеет выходить" in escape
+                and "не умеет выходить" in absolute
+            )
+            note = f"внутри={inside_cat == inside_type}, ../={escape!r}, abs={absolute!r}"
+
+            # На Linux обратный слэш — обычный символ, проверяем только Windows.
+            if os.name == "nt":
+                backslash = box.run(
+                    "run_command", {"cmd": r"cat ..\outside.txt"}
+                )
+                ok = ok and "не умеет выходить" in backslash
+                note += f", backslash={backslash!r}"
+            else:
+                note += ", backslash=skip"
+
+            return ok, note
+
+        def test_command_unicode_paths() -> tuple[bool, str]:
+            box = Toolbox(temp_root)
+            rel = "папка с пробелами/файл привет.txt"
+            content = "Привет, Тедди! Кириллица и пробелы."
+
+            wrote = box.run("write_file", {"path": rel, "text": content})
+            cat = box.run("run_command", {"cmd": f'cat "{rel}"'})
+            typ = box.run("run_command", {"cmd": f'type "{rel}"'})
+            echo = box.run("run_command", {"cmd": "echo Привет, кириллица!"})
+
+            ok = (
+                "Записал" in wrote
+                and content in cat
+                and content in typ
+                and "Привет, кириллица!" in echo
+            )
+            return (
+                ok,
+                f"запись={'Записал' in wrote}, cat={content in cat}, "
+                f"type={content in typ}, echo={'Привет, кириллица!' in echo}",
+            )
+
         check("1. MockBrain отвечает без сети", test_mock_text)
         check("2. Калькулятор считает 2+2", test_calculator)
         check("3. Песочница не пускает за пределы дома", test_sandbox)
@@ -1088,6 +1179,9 @@ def _selftest() -> int:
         check("19. Tool мимики: схема, callback и лимит", test_expression_tool)
         check("20. Mock-мозг понимает просьбы о мимике", test_expression_brain)
         check("21. Мимика рисуется и не меняет ассеты", test_expression_render)
+        check("22. Команды echo/pwd/whoami и алиасы работают", test_command_builtins)
+        check("23. Команды не выходят за пределы песочницы", test_command_sandbox)
+        check("24. Команды дружат с пробелами и кириллицей", test_command_unicode_paths)
 
     passed = sum(1 for _, ok, _ in results if ok)
     total = len(results)

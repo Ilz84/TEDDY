@@ -463,10 +463,10 @@ SSOT по состоянию: `.slim/deepwork/pet-ascii-evolution/progress.md` (
 
 ### Незакрытые известные проблемы (в порядке вреда)
 
-1. **`teddy/tools.py` (pre-existing)**: строка ~16 — `dir`/`type` в
-   SAFE_COMMANDS (нет на Linux, UX); ~220 — `shlex` posix-режим съедает
-   бэкслэши Windows-путей; ~245-254 — `subprocess` без `encoding=`.
-   CI не краснят (PYTHONUTF8 смягчает), но на Linux-пользователе выстрелит.
+1. **`teddy/tools.py` (pre-existing)** — ИСПРАВЛЕНО в этапе 6.2 (2026-12-08):
+   `echo/pwd/ls/dir/cat/type/whoami` стали встроенными и кроссплатформенными,
+   `shlex` учитывает Windows-пути, subprocess больше не нужен. Осталось:
+   флаги (`ls -a`, `echo -n`) не эмулируются.
 2. **preview.py дефолт tier=mono** без явного флага — при арт-показах
    всегда указывать `--truecolor`, иначе «нет разницы цвет/mono» (уже
    приводило к ложной тревоге на G2).
@@ -523,10 +523,12 @@ SSOT по состоянию: `.slim/deepwork/pet-ascii-evolution/progress.md` (
   В браузере глазами не смотрели.)*
 
 ### Этап 6.2. Надёжность инструментов (P0, §17 п.1)
-- [ ] `teddy/tools.py`: кроссплатформенные `dir/type/echo`, Windows-пути в
+- [x] `teddy/tools.py`: кроссплатформенные `dir/type/echo`, Windows-пути в
   `shlex`, декодирование вывода subprocess.
-- [ ] selftest 22–24: алиасы команд, путь с пробелами/бэкслэшами, кириллица.
-- DoD: selftest 24/24; песочница не ослаблена.
+- [x] selftest 22–24: алиасы команд, путь с пробелами/бэкслэшами, кириллица.
+- DoD: selftest 24/24; песочница не ослаблена. *(Сделано: команды переведены
+  на встроенные реализации без shell/subprocess; `shlex` с `posix` по ОС;
+  selftest 24/24 PASS; `start.py tools` exit 0; песочница проверена.)*
 
 ### Этап 6.3. Doctor, preview и автотесты (P1)
 - [ ] `doctor`: кодировка, права записи, сеть/мозг, ассеты по SSOT + legacy.

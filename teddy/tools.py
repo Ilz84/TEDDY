@@ -8,8 +8,8 @@
 from __future__ import annotations
 
 import ast
+import os
 import shlex
-import subprocess
 from pathlib import Path
 from typing import Any
 
@@ -195,8 +195,6 @@ class Toolbox:
             return _friendly_error(f"Тедди пока не знает инструмент «{name}».")
         except ValueError as exc:
             return _friendly_error(str(exc))
-        except subprocess.TimeoutExpired:
-            return _friendly_error("команда выполнялась слишком долго. Попробуй проще.")
         except Exception:
             return _friendly_error("Тедди не смог выполнить это действие. Попробуй ещё раз.")
 
@@ -270,8 +268,9 @@ class Toolbox:
         if not raw:
             return _friendly_error("команда пустая. Напиши, что выполнить.")
 
+        # На Windows posix-режим съедал бы обратные слэши в путях.
         try:
-            tokens = shlex.split(raw)
+            tokens = shlex.split(raw, posix=(os.name != "nt"))
         except ValueError:
             return _friendly_error("не получилось разобрать команду. Проверь кавычки.")
 
@@ -285,9 +284,12 @@ class Toolbox:
                 "Тедди умеет: " + ", ".join(sorted(SAFE_COMMANDS)) + "."
             )
 
+        # posix=False на Windows оставляет кавычки в токенах: снимаем их.
+        args = [self._strip_quotes(token) for token in tokens[1:]]
+
         # Не даём читать/показывать файлы за пределами дома.
         if program in _PATH_COMMANDS:
-            for token in tokens[1:]:
+            for token in args:
                 if token.startswith("-"):
                     continue
                 try:
@@ -295,34 +297,47 @@ class Toolbox:
                 except ValueError as exc:
                     return _friendly_error(str(exc))
 
-        try:
-            completed = subprocess.run(
-                tokens,
-                cwd=str(self.root),
-                shell=False,
-                capture_output=True,
-                text=True,
-                errors="replace",
-                timeout=5,
-                stdin=subprocess.DEVNULL,
-            )
-        except FileNotFoundError:
-            return _friendly_error(
-                f"команда «{tokens[0]}» не найдена в этой системе."
-            )
-        except subprocess.TimeoutExpired:
-            return _friendly_error("команда выполнялась слишком долго. Попробуй проще.")
-        except OSError:
-            return _friendly_error("не получилось запустить команду.")
+        return self._run_builtin(program, args)
 
-        output = (completed.stdout or "") + (completed.stderr or "")
-        output = output.strip()
-        if not output and completed.returncode == 0:
-            return "Команда выполнена, вывода нет."
+    def _run_builtin(self, program: str, args: list[str]) -> str:
+        """Исполнить безопасную команду внутри песочницы без shell."""
+        if program == "echo":
+            text = " ".join(args)
+            return text if text else "Команда выполнена, вывода нет."
 
-        if completed.returncode != 0 and output:
-            return _friendly_error("команда завершилась с ошибкой:\n" + output)
-        return output
+        if program == "pwd":
+            return str(self.root)
+
+        if program == "whoami":
+            for key in ("USER", "USERNAME", "LOGNAME"):
+                value = os.environ.get(key)
+                if value and value.strip():
+                    return value.strip()
+            return "пользователь"
+
+        if program in ("ls", "dir"):
+            target = args[0] if args else "."
+            return self.list_files(target)
+
+        if program in ("cat", "type"):
+            if not args:
+                return _friendly_error("укажи файл после команды cat или type.")
+            chunks: list[str] = []
+            for name in args:
+                text = self.read_file(name)
+                if text.startswith("Ошибка:"):
+                    return text
+                chunks.append(text)
+            return "\n".join(chunks)
+
+        return _friendly_error(f"команда «{program}» пока не поддерживается.")
+
+    @staticmethod
+    def _strip_quotes(token: str) -> str:
+        if len(token) >= 2 and token[0] == token[-1] and token[0] in ("'", '"'):
+            return token[1:-1]
+        return token
+
 
     # --- Мимика -------------------------------------------------------
 
