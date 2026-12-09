@@ -4,11 +4,11 @@
   "pc_id": "pc1",
   "branch": "agent/pc1/levels10-plus",
   "started_at": "2026-12-09T09:15:38Z",
-  "heartbeat_at": "2026-12-09T09:15:38Z",
+  "heartbeat_at": "2026-12-09T09:35:04Z",
   "ttl_seconds": 3600,
-  "head": null,
-  "head_branch": null,
-  "progress": "",
+  "head": "d1015bc769665c13b9257b5c6535fd23070913ae",
+  "head_branch": "agent/pc1/levels10-plus",
+  "progress": "Код+квесты+тесты+доки готовы; oracle-блокеры закрыты; взяты врата 25/25, 122 unittest. Ветка запушена (d1015bc). Идёт focused re-review перед merge в master.",
   "prev_owners": [],
   "note": ""
 }
