@@ -1,0 +1,87 @@
+name: Сообщить об ошибке
+description: Что-то сломалось или работает не так, как ожидалось
+title: "[bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Спасибо, что помогаешь Тедди стать лучше. Заполни поля своими словами —
+        не нужно знать сложные термины. Если чего-то не знаешь, оставь поле пустым.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: Что случилось
+      description: Опиши своими словами, что пошло не так. Что ты нажимал или писал перед этим?
+      placeholder: Я написал «привет», а Тедди показал красный текст...
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Как повторить
+      description: Перечисли по шагам, что нужно сделать, чтобы увидеть ту же проблему.
+      placeholder: |
+        1. Открыл терминал в папке проекта
+        2. Написал python start.py
+        3. Ввёл «привет»
+        4. Увидел ошибку
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Ожидаемое поведение
+      description: Как ты думал, что должно было произойти?
+      placeholder: Тедди должен был поздороваться.
+    validations:
+      required: false
+  - type: dropdown
+    id: os
+    attributes:
+      label: Система
+      description: На чём ты запускаешь Тедди? Если не знаешь — выбери «другое».
+      options:
+        - Windows
+        - Termux/Android
+        - Linux
+        - другое
+    validations:
+      required: true
+  - type: input
+    id: python-version
+    attributes:
+      label: Версия Python
+      description: Напиши, что показывает команда `python --version` (или `python3 --version`). Это поможет понять, та ли у тебя версия.
+      placeholder: Python 3.12.3
+    validations:
+      required: false
+  - type: dropdown
+    id: brain-mode
+    attributes:
+      label: Режим мозга
+      description: Какой мозг выбран у Тедди? Посмотреть можно командой `python start.py brain`.
+      options:
+        - mock (демо, без интернета)
+        - Ollama (локальная модель)
+        - облако
+        - не знаю
+    validations:
+      required: true
+  - type: textarea
+    id: doctor-output
+    attributes:
+      label: Вывод python start.py doctor
+      description: Запусти `python start.py doctor` и скопируй сюда весь текст из терминала. Это как медицинская карта Тедди.
+      placeholder: Вставь сюда текст, который показал doctor
+      render: shell
+    validations:
+      required: false
+  - type: textarea
+    id: screenshot
+    attributes:
+      label: Скриншот или ASCII-кадр
+      description: Если можешь, приложи картинку экрана или скопируй текст, который видишь. Так проще понять проблему.
+      placeholder: Перетащи сюда картинку или вставь текст.
+    validations:
+      required: false

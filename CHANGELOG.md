@@ -10,6 +10,7 @@
 - **Скриншот в README (этап 6.4)**: `docs/screenshot.svg` — терминальное окно с настоящими кадрами движка (baby с улыбкой, teen, cryptic), посимвольная сверка с `Pet.frames`/`compose`; встроен в шапку README.
 - **«Живые выражения» (Pass 5)**: tool `teddy_set_expression` — мозг управляет мимикой питомца (`smile`, `wink`, `ears`, `blink`; `times` 1–3, `side` left/right, не больше 3 вызовов за ответ). Mock-мозг понимает «улыбнись», «подмигни дважды правым глазом», «помаши ушками», «моргни». Процедурные оверлеи рисуются в fx-слое, утверждённые cel-файлы не изменены. Команда `python start.py expressions` показывает все выражения. Арт-гейт G6 — APPROVE (`design/gate-log.md`).
 - **Selftest 19–21**: схема/лимит tool мимики, команды mock-мозга, рендер оверлеев и неизменность ассетов.
+- **Сообщество (этап 6.6)**: `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md` (адаптация Contributor Covenant 2.1 с правилами безопасности детей), публичный `ROADMAP.md`, GitHub-шаблоны issue (bug/feature) и pull request.
 
 ### Изменено
 

@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Вопросы по урокам
+    url: https://github.com/Ilz84/TEDDY/blob/master/docs/teacher-guide.md
+    about: Методичка для учителя — 9 занятий, план на четверть и ответы на частые вопросы.
+  - name: Как запустить
+    url: https://github.com/Ilz84/TEDDY/blob/master/README.md
+    about: Быстрый старт для Windows, Termux/Android и Linux, команды и уровни.

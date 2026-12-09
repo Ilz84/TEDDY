@@ -1,0 +1,44 @@
+name: Предложить идею
+description: Расскажи, что можно добавить или улучшить в TEDDY
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Идеи приветствуются: Тедди растёт вместе с теми, кто им пользуется.
+        Опиши всё простыми словами — технические детали не обязательны.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Проблема или идея
+      description: Что тебе не хватает или что хочется сделать по-другому?
+      placeholder: Хочется, чтобы Тедди умел считать не только примеры, но и деньги на покупку.
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Как это должно работать
+      description: Представь, что ты уже пользуешься новой возможностью. Что ты пишешь Тедди и что он отвечает?
+      placeholder: Пишу «посчитай сдачу с 500 рублей», Тедди спрашивает цену и показывает ответ.
+    validations:
+      required: false
+  - type: dropdown
+    id: audience
+    attributes:
+      label: Для кого это
+      description: Кому в первую очередь поможет эта идея?
+      options:
+        - ученик
+        - учитель
+        - разработчик
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Альтернативы
+      description: Есть ли другой способ решить задачу? Можно оставить пустым.
+      placeholder: Можно просто спросить у учителя, но хочется, чтобы Тедди помогал сам.
+    validations:
+      required: false

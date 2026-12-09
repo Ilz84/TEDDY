@@ -174,3 +174,6 @@ python start.py brain
 - Автор: Илья Сергеевич Химин (`Ilz84`).
 - Как цитировать: [CITATION.cff](CITATION.cff).
 - Приватность: [PRIVACY.md](PRIVACY.md).
+- Как помочь проекту: [CONTRIBUTING.md](CONTRIBUTING.md).
+- Планы развития: [ROADMAP.md](ROADMAP.md).
+- Правила общения: [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
