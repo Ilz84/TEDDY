@@ -1,0 +1,14 @@
+{
+  "task_id": "fuzz-shortpath-fix",
+  "owner": "ilz84",
+  "pc_id": "ilz84",
+  "branch": "agent/ilz84/fuzz-shortpath-fix",
+  "started_at": "2026-12-09T14:26:34Z",
+  "heartbeat_at": "2026-12-09T14:26:34Z",
+  "ttl_seconds": 3600,
+  "head": null,
+  "head_branch": null,
+  "progress": "",
+  "prev_owners": [],
+  "note": ""
+}
