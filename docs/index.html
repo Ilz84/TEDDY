@@ -24,6 +24,10 @@
   --shadow: #8c8c8c;      /* SHADOW */
   --ok: #9fe6a0;
   --mono: ui-monospace, "Cascadia Mono", "JetBrains Mono", Consolas, "DejaVu Sans Mono", "Courier New", monospace;
+  /* Для ASCII-арта отдельный стек: глифы ◉ ω ▔▓▒▂ есть не во всех моно-шрифтах,
+     а fallback-подстановка даёт глиф другой ширины и колонки «едут». Здесь —
+     только шрифты с гарантированным покрытием блок-глифов. */
+  --pet-mono: "Cascadia Mono", "JetBrains Mono", "Fira Mono", Menlo, "DejaVu Sans Mono", "Courier New", monospace;
 }
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
@@ -172,14 +176,20 @@ h1 { font-size: clamp(1.7rem, 4.6vw, 2.7rem); margin: 0 0 16px; }
 .term-body .prompt .p { color: var(--cyan); }
 .pet-pre {
   margin: 0;
-  font-family: var(--mono);
+  font-family: var(--pet-mono);
   font-size: 15px;
   line-height: 1.25;
   color: var(--fur);
   min-height: 9.5em;      /* 7 строк питомца + подпись стадии */
-  display: grid;
-  place-items: center;
+  /* выравнивание строго слева: центрирование маскирует разную ширину строк кадра */
   text-align: left;
+  /* каждый кадр — неделимая сетка символов */
+  white-space: pre;
+  letter-spacing: 0;
+  font-variant-ligatures: none;
+  font-feature-settings: normal;
+  font-synthesis: none;
+  overflow-x: auto;       /* узкий экран: скролл вместо переноса */
 }
 .pet-stage {
   font-size: 0.8rem; color: var(--cyan);
