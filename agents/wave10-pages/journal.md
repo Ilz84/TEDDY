@@ -41,8 +41,8 @@
   --check` — 0; `start.py doctor` — 0.
 - Временный workflow `Windows probe` на `windows-latest` / Python 3.11:
   полный прогон до исправления — единственный FAIL
-  `test_broken_symlink_is_handled`; после исправления — см. результат
-  прогона (ожидается зелёный).
+  `test_broken_symlink_is_handled`; после исправления полный прогон —
+  **success** (Python 3.11, `windows-latest`), без FAIL/ERROR.
 - Публичный сайт до правок: `https://ilz84.github.io/TEDDY/` — 200,
   `index.en.html` — 200, `guide.html` — 200.
 - YAML `pages.yml` проверен через `PyYAML` (структура валидна; ключ `on`
