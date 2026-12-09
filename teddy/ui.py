@@ -17,6 +17,8 @@ import shutil
 import sys
 import textwrap
 
+from . import i18n
+
 _RESET = "\033[0m"
 _BOLD = "\033[1m"
 _CYAN = "\033[36m"
@@ -91,7 +93,7 @@ def banner() -> None:
     """Показать большую надпись TEDDY или компактную строку на узком экране."""
     width = terminal_width()
     if width < 29:
-        for line in wrap_text("TEDDY — твой ИИ-питомец", width).split("\n"):
+        for line in wrap_text(i18n.tr("ui.banner.compact"), width).split("\n"):
             print(_paint(line, _CYAN))
         return
     art = r"""
@@ -102,11 +104,13 @@ def banner() -> None:
    |_| |_____|____/|____/_/
 """
     print(_paint(art.strip("\n"), _CYAN))
-    print(_paint("  Твой ИИ-питомец", _BOLD))
+    print(_paint("  " + i18n.tr("ui.banner.subtitle"), _BOLD))
 
 
-def say(text: str, name: str = "Тедди") -> None:
+def say(text: str, name: str | None = None) -> None:
     """Сказать что-то от имени питомца, перенося длинные строки."""
+    if name is None:
+        name = i18n.tr("ui.default_name")
     prefix = f"{name}: "
     wrapped = wrap_text(str(text), max(20, terminal_width() - len(prefix)))
     print(_paint(prefix, _CYAN) + wrapped)
@@ -121,9 +125,11 @@ def info(text: str) -> None:
 def error(text: str) -> None:
     """Сообщить об ошибке по-русски, без стектрейса."""
     wrapped = wrap_text(str(text), max(20, terminal_width() - 4))
-    print(_paint("Ой: ", _RED) + wrapped)
+    print(_paint(i18n.tr("ui.error_prefix"), _RED) + wrapped)
 
 
-def ask(prompt: str = "Ты: ") -> str:
+def ask(prompt: str | None = None) -> str:
     """Спросить у ребёнка строку ввода."""
+    if prompt is None:
+        prompt = i18n.tr("ui.ask_prompt")
     return input(_paint(prompt, _GREEN))

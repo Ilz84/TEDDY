@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TEDDY — вырасти своего ИИ-помощника</title>
 <meta name="description" content="TEDDY — открытый ИИ-питомец для школьников 11–14 лет: путь от первой команды в терминале до личного агента с мозгом, инструментами, памятью и паспортом питомца.">
+<link rel="alternate" hreflang="ru" href="index.html">
+<link rel="alternate" hreflang="en" href="index.en.html">
+<link rel="alternate" hreflang="x-default" href="index.html">
 <style>
 :root {
   /* Палитра лендинга на основе assets/pets/bear/palette.json */
@@ -76,6 +79,16 @@ header.site {
 .nav-links { margin-left: auto; display: flex; gap: 18px; flex-wrap: wrap; }
 .nav-links a { color: var(--fur-dark); text-decoration: none; font-size: 0.92rem; }
 .nav-links a:hover, .nav-links a:focus-visible { color: var(--cyan); }
+
+/* ── переключатель языка ── */
+.lang-switch {
+  display: flex; gap: 8px; align-items: baseline;
+  font-size: 0.92rem;
+}
+.lang-switch a { color: var(--cyan); text-decoration: none; }
+.lang-switch a:hover, .lang-switch a:focus-visible { color: var(--aura); }
+.lang-switch [aria-current="true"] { color: var(--fur-dark); }
+.lang-switch .sep { color: var(--ink); }
 
 /* ── hero ── */
 .hero {
@@ -246,6 +259,11 @@ footer.site a { color: var(--cyan); }
       <a href="#opensource">Open source</a>
       <a href="https://github.com/Ilz84/TEDDY">GitHub</a>
     </nav>
+    <div class="lang-switch" aria-label="Язык страницы">
+      <span aria-current="true">Русский</span>
+      <span class="sep" aria-hidden="true">/</span>
+      <a href="index.en.html" hreflang="en" lang="en">English</a>
+    </div>
   </div>
 </header>
 

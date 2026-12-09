@@ -29,7 +29,7 @@ import os
 import sys
 from typing import Iterable
 
-from . import assets
+from . import assets, i18n
 from .render import Engine, _enable_ansi
 
 STAGES = assets.STAGES
@@ -128,8 +128,14 @@ class Pet:
 
     def label(self) -> str:
         """Человеческое описание питомца."""
-        kind_name = PET_KINDS.get(self.kind, "питомец")
-        stage_name = STAGE_NAMES.get(self.stage, self.stage)
+        kind_key = f"pet.kind.{self.kind}"
+        kind_name = i18n.tr(kind_key)
+        if kind_name == kind_key:
+            kind_name = PET_KINDS.get(self.kind, i18n.tr("pet.kind.default"))
+        stage_key = f"pet.stage.{self.stage}"
+        stage_name = i18n.tr(stage_key)
+        if stage_name == stage_key:
+            stage_name = STAGE_NAMES.get(self.stage, self.stage)
         return f"{kind_name} {self.name} ({stage_name})"
 
     def frames(self, state: str = "idle") -> list[str]:

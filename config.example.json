@@ -1,6 +1,7 @@
 {
-  "_comment": "backend: mock | ollama | cloud. pet_kind: bear (кот/лиса появятся позже). cloud_api_key вводится только локально и не попадает в git. display: color auto|mono|16|256|truecolor, animation auto|off, glyphs auto|ascii.",
+  "_comment": "lang: ru (default) | en. backend: mock | ollama | cloud. pet_kind: bear (кот/лиса появятся позже). cloud_api_key вводится только локально и не попадает в git. display: color auto|mono|16|256|truecolor, animation auto|off, glyphs auto|ascii.",
   "pet_kind": "bear",
+  "lang": "ru",
   "backend": "mock",
   "model": "qwen3.5:4b",
   "ollama_url": "http://localhost:11434",

@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TEDDY — grow your own AI helper</title>
+<meta name="description" content="TEDDY — an open AI pet for school students aged 11–14: a path from the first command in a terminal to a personal agent with a brain, tools, memory, and a pet passport.">
+<link rel="alternate" hreflang="ru" href="index.html">
+<link rel="alternate" hreflang="en" href="index.en.html">
+<link rel="alternate" hreflang="x-default" href="index.html">
+<style>
+:root {
+  /* Landing palette based on assets/pets/bear/palette.json */
+  --bg: #0f0c09;          /* dark warm terminal background */
+  --bg-panel: #17120d;    /* panels */
+  --bg-raise: #1e1710;    /* raised blocks */
+  --line: #2e2419;        /* borders */
+  --fur: #e8c79e;         /* FUR — body, main text */
+  --fur-dark: #b98a5e;    /* FUR_DARK — secondary text */
+  --ink: #6e4a32;         /* INK — outline, fine captions */
+  --accent: #e25b64;      /* ACCENT — scarf/accent */
+  --aura: #ffe9c9;        /* AURA — headings, the lightest */
+  --cyan: #7bd8de;        /* terminal accent: hints, links */
+  --shadow: #8c8c8c;      /* SHADOW */
+  --ok: #9fe6a0;
+  --mono: ui-monospace, "Cascadia Mono", "JetBrains Mono", Consolas, "DejaVu Sans Mono", "Courier New", monospace;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+body {
+  margin: 0;
+  font-family: var(--mono);
+  font-size: 16px;
+  line-height: 1.6;
+  color: var(--fur);
+  background-color: var(--bg);
+  /* atmosphere: warm glow + terminal grid, no images */
+  background-image:
+    radial-gradient(1100px 520px at 78% -8%, rgba(232, 199, 158, 0.09), transparent 62%),
+    radial-gradient(760px 420px at 8% 108%, rgba(123, 216, 222, 0.07), transparent 60%),
+    repeating-linear-gradient(0deg, transparent 0 27px, rgba(232, 199, 158, 0.045) 27px 28px),
+    repeating-linear-gradient(90deg, transparent 0 27px, rgba(232, 199, 158, 0.045) 27px 28px);
+}
+.wrap { max-width: 1080px; margin: 0 auto; padding: 0 20px; }
+h1, h2, h3 { color: var(--aura); line-height: 1.25; }
+h2 { font-size: 1.35rem; margin: 0 0 6px; }
+p { margin: 0.6em 0; }
+a { color: var(--cyan); text-underline-offset: 3px; }
+a:hover { color: var(--aura); }
+
+/* focus is always visible */
+a:focus-visible, button:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 3px;
+  border-radius: 3px;
+}
+
+.skip {
+  position: absolute; left: -999px; top: 0;
+  background: var(--aura); color: var(--bg); padding: 8px 14px; z-index: 10;
+}
+.skip:focus { left: 8px; top: 8px; }
+
+/* ── header ── */
+header.site {
+  border-bottom: 1px solid var(--line);
+  background: rgba(15, 12, 9, 0.82);
+}
+.nav {
+  display: flex; align-items: center; gap: 18px; flex-wrap: wrap;
+  padding: 14px 0;
+}
+.brand { color: var(--aura); font-weight: 700; letter-spacing: 0.08em; text-decoration: none; }
+.brand .cursor { color: var(--accent); }
+.nav-links { margin-left: auto; display: flex; gap: 18px; flex-wrap: wrap; }
+.nav-links a { color: var(--fur-dark); text-decoration: none; font-size: 0.92rem; }
+.nav-links a:hover, .nav-links a:focus-visible { color: var(--cyan); }
+
+/* ── language switch ── */
+.lang-switch {
+  display: flex; gap: 8px; align-items: baseline;
+  font-size: 0.92rem;
+}
+.lang-switch a { color: var(--cyan); text-decoration: none; }
+.lang-switch a:hover, .lang-switch a:focus-visible { color: var(--aura); }
+.lang-switch [aria-current="true"] { color: var(--fur-dark); }
+.lang-switch .sep { color: var(--ink); }
+
+/* ── hero ── */
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+  gap: 40px;
+  align-items: center;
+  padding: 64px 0 72px;
+}
+@media (max-width: 900px) {
+  .hero { grid-template-columns: 1fr; padding: 44px 0 52px; }
+}
+.kicker {
+  color: var(--cyan); font-size: 0.88rem; letter-spacing: 0.12em;
+  margin: 0 0 14px;
+}
+h1 { font-size: clamp(1.7rem, 4.6vw, 2.7rem); margin: 0 0 16px; }
+.hero .sub { color: var(--fur-dark); max-width: 34em; margin: 0 0 26px; }
+.cta-row {
+  display: flex; gap: 14px; flex-wrap: wrap; align-items: center;
+  margin: 0 0 22px;
+}
+.btn {
+  display: inline-block;
+  font-family: var(--mono); font-size: 1rem; font-weight: 700;
+  padding: 12px 22px; text-decoration: none; border-radius: 6px;
+  border: 1px solid transparent;
+  transition: transform 0.12s ease, background 0.12s ease, box-shadow 0.12s ease;
+}
+.btn-primary { background: var(--fur); color: #1a130c; box-shadow: 0 0 0 1px var(--ink), 0 6px 22px rgba(232, 199, 158, 0.16); }
+.btn-primary:hover { background: var(--aura); transform: translateY(-1px); }
+.btn-ghost { background: transparent; color: var(--cyan); border-color: var(--line); }
+.btn-ghost:hover { border-color: var(--cyan); }
+
+.cmd {
+  display: flex; align-items: stretch; gap: 0;
+  max-width: 30em;
+  background: var(--bg-panel);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.cmd code {
+  flex: 1; min-width: 0;
+  padding: 11px 14px;
+  color: var(--aura); white-space: nowrap; overflow-x: auto;
+}
+.cmd code .p { color: var(--cyan); }
+.cmd button {
+  font-family: var(--mono); font-size: 0.85rem;
+  background: var(--bg-raise); color: var(--fur);
+  border: 0; border-left: 1px solid var(--line);
+  padding: 11px 16px; cursor: pointer;
+}
+.cmd button:hover { color: var(--cyan); }
+.cmd button.copied { color: var(--ok); }
+.cmd-note { font-size: 0.8rem; color: var(--ink); margin-top: 6px; }
+.cmd-note a { color: var(--fur-dark); }
+
+/* ── terminal window with the pet ── */
+.term {
+  background: var(--bg-panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(232, 199, 158, 0.05);
+  overflow: hidden;
+}
+.term-bar {
+  display: flex; align-items: center; gap: 8px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--line);
+  background: var(--bg-raise);
+}
+.dot { width: 10px; height: 10px; border-radius: 50%; background: var(--line); }
+.dot:nth-child(1) { background: var(--accent); }
+.dot:nth-child(2) { background: var(--fur-dark); }
+.dot:nth-child(3) { background: var(--cyan); }
+.term-title { margin-left: 8px; font-size: 0.8rem; color: var(--ink); }
+.term-body { padding: 18px 14px 14px; }
+.term-body .prompt { font-size: 0.85rem; color: var(--fur-dark); margin: 0 0 10px; }
+.term-body .prompt .p { color: var(--cyan); }
+.pet-pre {
+  margin: 0;
+  font-family: var(--mono);
+  font-size: 15px;
+  line-height: 1.25;
+  color: var(--fur);
+  min-height: 9.5em;      /* 7 pet lines + stage caption */
+  display: grid;
+  place-items: center;
+  text-align: left;
+}
+.pet-stage {
+  font-size: 0.8rem; color: var(--cyan);
+  border-top: 1px dashed var(--line);
+  padding-top: 8px; margin-top: 8px;
+}
+.pet-stage .lvl { color: var(--ink); }
+.sr-only {
+  position: absolute; width: 1px; height: 1px;
+  margin: -1px; padding: 0; overflow: hidden;
+  clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+
+/* ── benefits ── */
+.benefits {
+  border-top: 1px solid var(--line);
+  padding: 52px 0;
+}
+.cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 24px;
+}
+@media (max-width: 820px) { .cards { grid-template-columns: 1fr; } }
+.card {
+  background: var(--bg-panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 18px;
+}
+.card .num { color: var(--accent); font-size: 0.85rem; }
+.card h3 { font-size: 1.02rem; margin: 6px 0 8px; }
+.card p { color: var(--fur-dark); font-size: 0.92rem; margin: 0; }
+
+/* ── teachers + open source ── */
+.duo {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  border-top: 1px solid var(--line);
+  padding: 52px 0;
+}
+@media (max-width: 820px) { .duo { grid-template-columns: 1fr; } }
+.panel {
+  background: var(--bg-panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 22px;
+}
+.panel ul { margin: 12px 0 16px; padding-left: 20px; color: var(--fur-dark); font-size: 0.94rem; }
+.panel li { margin: 6px 0; }
+.panel .more { font-size: 0.9rem; }
+
+/* ── footer ── */
+footer.site {
+  border-top: 1px solid var(--line);
+  padding: 26px 0 40px;
+  font-size: 0.86rem;
+  color: var(--fur-dark);
+}
+footer.site .wrap {
+  display: flex; gap: 10px 26px; flex-wrap: wrap; align-items: baseline;
+}
+footer.site a { color: var(--cyan); }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="site">
+  <div class="wrap nav">
+    <a class="brand" href="#top">TEDDY<span class="cursor">_</span></a>
+    <nav class="nav-links" aria-label="Page sections">
+      <a href="#benefits">Why Teddy</a>
+      <a href="#teachers">For teachers</a>
+      <a href="#opensource">Open source</a>
+      <a href="https://github.com/Ilz84/TEDDY">GitHub</a>
+    </nav>
+    <div class="lang-switch" aria-label="Page language">
+      <a href="index.html" hreflang="ru" lang="ru">Русский</a>
+      <span class="sep" aria-hidden="true">/</span>
+      <span aria-current="true">English</span>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+  <section class="wrap hero" id="top" aria-labelledby="hero-title">
+    <div>
+      <p class="kicker">$ open project · python · terminal</p>
+      <h1 id="hero-title">TEDDY — grow your own AI helper</h1>
+      <p class="sub">A minimal working AI pet that a school student aged 11–14 grows level by level: from the first command in a terminal to a personal agent with a brain, tools, memory, character, and a pet passport. Levels 0–9 are ready.</p>
+      <div class="cta-row">
+        <a class="btn btn-primary" href="https://github.com/Ilz84/TEDDY/releases/tag/v1.0.0">Download</a>
+        <a class="btn btn-ghost" href="https://github.com/Ilz84/TEDDY">Repository on GitHub</a>
+      </div>
+      <div class="cmd">
+        <code><span class="p">$</span> python start.py</code>
+        <button type="button" id="copy-cmd" aria-label="Copy the start command: python start.py">copy</button>
+      </div>
+      <p class="cmd-note">Requires Python 3.10+ — the full quick start is in the repository README. Demo mode works without internet.</p>
+    </div>
+
+    <figure class="term" style="margin:0">
+      <div class="term-bar">
+        <span class="dot"></span><span class="dot"></span><span class="dot"></span>
+        <span class="term-title">teddy@home: ~</span>
+      </div>
+      <div class="term-body">
+        <p class="prompt"><span class="p">&gt;</span> hello</p>
+        <p class="sr-only">ASCII animation of the bear pet: it grows from a baby into a teen and then changes into the "cryptic" final form.</p>
+        <pre class="pet-pre" id="pet" aria-hidden="true"> ()▔▔▔▔▔▔()
+ ( ◉ ▓▓ ◉ )
+ (   ω    )
+  '▂▂▂▂▂▂' </pre>
+        <p class="pet-stage">stage: <span id="pet-stage">baby</span> <span class="lvl">· levels 0–2</span></p>
+        <noscript><p class="pet-stage">Enable JavaScript to see the pet animation.</p></noscript>
+      </div>
+      <figcaption class="sr-only">Terminal window with the TEDDY ASCII pet.</figcaption>
+    </figure>
+  </section>
+
+  <section class="benefits" id="benefits" aria-labelledby="benefits-title">
+    <div class="wrap">
+      <h2 id="benefits-title">Why Teddy</h2>
+      <p style="color:var(--fur-dark);max-width:36em">Not a "programming course", but a living creature that grows together with the child.</p>
+      <div class="cards">
+        <article class="card">
+          <span class="num">[01]</span>
+          <h3>Your own AI agent in Python</h3>
+          <p>The child learns how a real agent works: a model, tools, the "thinks → acts → checks" loop — explained in plain language.</p>
+        </article>
+        <article class="card">
+          <span class="num">[02]</span>
+          <h3>Works without internet</h3>
+          <p>Demo mode and local offline runs: no accounts, telemetry, or data collection. Everything lives in the project folder on a computer or phone.</p>
+        </article>
+        <article class="card">
+          <span class="num">[03]</span>
+          <h3>From the first command to a pet passport</h3>
+          <p>Ten levels — from "talk to Teddy" to a passport booklet for your agent. Every step changes something in the pet, and the result is visible right away.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap duo">
+    <article class="panel" id="teachers" aria-labelledby="teachers-title">
+      <h2 id="teachers-title">For teachers</h2>
+      <ul>
+        <li>Nine ready lessons of 45 minutes — they fit a school lesson and a term.</li>
+        <li>No admin rights and no installation: unzip the folder and you are ready for class.</li>
+        <li>A term plan, a pre-lesson checklist, and a parent FAQ are in the teacher guide.</li>
+      </ul>
+      <p class="more"><a href="teacher-guide.md">Read the teacher guide (in Russian, docs/teacher-guide.md)</a></p>
+    </article>
+
+    <article class="panel" id="opensource" aria-labelledby="oss-title">
+      <h2 id="oss-title">Open source</h2>
+      <ul>
+        <li>The project code is under the <a href="../LICENSE">MIT</a> license.</li>
+        <li>The learning content is <a href="../LICENSE-CONTENT">CC BY-SA 4.0</a>: you can share and adapt it with attribution.</li>
+        <li>All code and quests are open — fork it, improve it, grow your own pets.</li>
+      </ul>
+      <p class="more"><a href="https://github.com/Ilz84/TEDDY">Source code on GitHub</a></p>
+    </article>
+  </section>
+</main>
+
+<footer class="site">
+  <div class="wrap">
+    <span>TEDDY — for school students aged 11–14</span>
+    <span>Levels 0–9: from the first command to a pet passport</span>
+    <a href="https://github.com/Ilz84/TEDDY">github.com/Ilz84/TEDDY</a>
+    <span>Author: Ilya Sergeevich Khimin (Ilz84)</span>
+  </div>
+</footer>
+
+<script>
+(function () {
+  "use strict";
+
+  /* Real frames from assets/pets/bear/<stage>/idle.cel.json (teddy.render, mono).
+     Three stages: baby (levels 0–2), teen (3–5), cryptic (6+). */
+  var STAGES = [
+    { name: "baby", lvl: "levels 0–2", frames: [
+      " ()▔▔▔▔▔▔()\n ( ◉ ▓▓ ◉ )\n (   ω    )\n  '▂▂▂▂▂▂' ",
+      " ~)▔▔▔▔▔▔()\n ( ◉ ▓▓ ◉ )\n (   ω    )\n  '▂▂▂▂▂▂' ",
+      " ()▔▔▔▔▔▔()\n ( ◉ ▒▓ ◉ )\n (   ω    )\n  '▂▂▂▂▂▂' ",
+      " ()▔▔▔▔▔▔()\n ( – ▓▓ – )\n (   ω    )\n  '▂▂▂▂▂▂' ",
+      " ()▔▔▔▔▔▔()\n ( ◉ ▓▓ ◉ )\n (   ω    )\n  '▂▂▂▂▂▂' ",
+      " ()▔▔▔▔▔▔()\n ( ∪ ▓▓ ∪ )\n (  ω ω   )\n  '▂▂▂▂▂▂' "
+    ]},
+    { name: "teen", lvl: "levels 3–5", frames: [
+      " ()▔▔▔▔▔▔()\n ( ◉ ▓▓ ◉ )\n (   ω    )\n  '▂▂▂▂▂▂' \n  ▛▀▀▀▀▀▜  \n ▐█▓▓▓▓▓▓█▌\n ▙▄▄▄▄▄▄▄▟ ",
+      " ~)▔▔▔▔▔▔()\n ( ◉ ▓▓ ◉ )\n (   ω    )\n  '▂▂▂▂▂▂' \n  ▛▀▀▀▀▀▜  \n ▐█▓▓▓▓▓▓█▌\n ▙▄▄▄▄▄▄▄▟ ",
+      " ()▔▔▔▔▔▔()\n ( ◉ ▒▓ ◉ )\n (   ω    )\n  '▂▂▂▂▂▂' \n  ▛▀▀▀▀▀▜  \n ▐█▒▓▓▓▓█▌ \n ▙▄▄▄▄▄▄▄▟ ",
+      " ()▔▔▔▔▔▔()\n ( – ▓▓ – )\n (   ω    )\n  '▂▂▂▂▂▂' \n  ▛▀▀▀▀▀▜  \n ▐█▓▓▓▓▓▓█▌\n ▙▄▄▄▄▄▄▄▟ ",
+      " ()▔▔▔▔▔▔()\n ( ◉ ▓▓ ◉ )\n (   ω    )\n  '▂▂▂▂▂▂' \n  ▛▀▀▀▀▀▜  \n ▐█▓▓▓▓▓▓█▌\n ▙▄▄▄▄▄▄▄▟ ",
+      " ()▔▔▔▔▔▔()\n ( ^ ▓▓ ^ )\n (   ω    )\n  '▂▂▂▂▂▂' \n  ▛▀▀▀▀▀▜  \n ▐█▓▓▓▓▓▓█▌\n  ▙▄▄▄▄▄▄▟ "
+    ]},
+    { name: "cryptic", lvl: "levels 6+", frames: [
+      "   .─────. \n  (◉ ◉ ◉ ) \n   (  ω  ) \n   ⌒⌒⌒⌒⌒⌒⌒ \n    ˙     ˙",
+      "   .─────. \n  (─ ◉ ◉ ) \n   (  ω  ) \n   ⌒⌒⌒⌒⌒⌒⌒ \n    ˙     ˙",
+      "   .─────. \n  (◉ ◉ ◉ ) \n   (  ω  ) \n   ⌒⌒⌒⌒⌒⌒⌒ \n     ˙    ˙",
+      "   .─────. \n  (◉ ◉ ─ ) \n   (  ω  ) \n   ⌒⌒⌒⌒⌒⌒⌒ \n     ˙    ˙",
+      "   .─────. \n  (◉ ◉ ◉ ) \n   (  ω  ) \n   ⌒⌒⌒⌒⌒⌒⌒ \n    ˙  ˙  ˙",
+      "   .─────. \n  (◉ ◉ ◉ ) \n   (  ω  ) \n    ⌒⌒⌒⌒⌒⌒⌒\n   ˙     ˙ "
+    ]}
+  ];
+
+  var FRAME_MS = 520; // within the ~450–600 ms range, below the 10 fps ceiling from art-bible §3
+
+  /* ── pet animation ── */
+  var pre = document.getElementById("pet");
+  var stageEl = document.getElementById("pet-stage");
+  var lvlEl = stageEl && stageEl.nextElementSibling;
+
+  function showFrame(stageIdx, frameIdx) {
+    var stage = STAGES[stageIdx];
+    pre.textContent = stage.frames[frameIdx];
+    if (stageEl) { stageEl.textContent = stage.name; }
+    if (lvlEl && lvlEl.classList.contains("lvl")) { lvlEl.textContent = "· " + stage.lvl; }
+  }
+
+  var reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (reduceMotion) {
+    /* static frame, no timer */
+    showFrame(0, 0);
+  } else {
+    var stage = 0, frame = 1; // frame 0 is already drawn in the markup
+    var timer = window.setInterval(function () {
+      showFrame(stage, frame);
+      frame = frame + 1;
+      if (frame >= STAGES[stage].frames.length) {
+        frame = 0;
+        stage = (stage + 1) % STAGES.length;
+      }
+    }, FRAME_MS);
+    window.addEventListener("beforeunload", function () { window.clearInterval(timer); });
+  }
+
+  /* ── copy the start command ── */
+  var btn = document.getElementById("copy-cmd");
+  var CMD = "python start.py";
+
+  function markCopied() {
+    btn.textContent = "copied";
+    btn.classList.add("copied");
+    window.setTimeout(function () {
+      btn.textContent = "copy";
+      btn.classList.remove("copied");
+    }, 1800);
+  }
+
+  function fallbackCopy(text) {
+    /* no Clipboard API: hidden textarea + execCommand */
+    var ta = document.createElement("textarea");
+    ta.value = text;
+    ta.setAttribute("readonly", "");
+    ta.style.position = "absolute";
+    ta.style.left = "-9999px";
+    document.body.appendChild(ta);
+    ta.select();
+    var ok = false;
+    try { ok = document.execCommand("copy"); } catch (err) { ok = false; }
+    document.body.removeChild(ta);
+    return ok;
+  }
+
+  if (btn) {
+    btn.addEventListener("click", function () {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(CMD).then(markCopied, function () {
+          if (fallbackCopy(CMD)) { markCopied(); }
+        });
+      } else if (fallbackCopy(CMD)) {
+        markCopied();
+      } else {
+        window.prompt("Copy the command manually:", CMD);
+      }
+    });
+  }
+})();
+</script>
+</body>
+</html>

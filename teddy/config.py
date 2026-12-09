@@ -13,6 +13,7 @@ from pathlib import Path
 
 DEFAULT_CONFIG: dict = {
     "pet_kind": "",
+    "lang": "ru",
     "backend": "mock",
     "model": "qwen3.5:4b",
     "ollama_url": "http://localhost:11434",
