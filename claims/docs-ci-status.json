@@ -1,0 +1,14 @@
+{
+  "task_id": "docs-ci-status",
+  "owner": "ilz84",
+  "pc_id": "ilz84",
+  "branch": "agent/ilz84/docs-ci-status",
+  "started_at": "2026-12-09T09:21:05Z",
+  "heartbeat_at": "2026-12-09T09:21:05Z",
+  "ttl_seconds": 1800,
+  "head": null,
+  "head_branch": null,
+  "progress": "",
+  "prev_owners": [],
+  "note": "честный статус CI в AGENT_TEAM_PROMPT §5.3 и PLAN §16"
+}
