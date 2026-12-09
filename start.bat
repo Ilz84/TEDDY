@@ -1,11 +1,11 @@
 @echo off
 setlocal
-rem TEDDY: zapusk dlya Windows. Bez ustanovki eshe chego-to.
+rem TEDDY: zapusk dlya Windows.
 set PYTHONUTF8=1
 python -c "import sys; sys.exit(0 if sys.version_info >= (3, 10) else 9)" >nul 2>nul
 if errorlevel 1 (
   echo Python ne nayden ili slishkom staryy. Nuzhen Python 3.10+ s python.org.
-  echo Galochka Add to PATH pri ustanovke obyazatelna. Smotri README.txt.
+  echo Galochka Add to PATH pri ustanovke obyazatelna. Otkroy README.md v papke proekta.
   if not defined CI pause
   exit /b 1
 )

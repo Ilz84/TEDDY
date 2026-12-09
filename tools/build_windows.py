@@ -49,7 +49,7 @@ CACHE_ZIP = CACHE_DIR / "python-3.11.9-embed-amd64.zip"
 PYTHON_URL = "https://www.python.org/ftp/python/3.11.9/python-3.11.9-embed-amd64.zip"
 PYTHON_VERSION = "3.11.9"
 
-SELFTEST_TOTAL = 18
+SELFTEST_TOTAL = 24
 SELFTEST_TIMEOUT = 300
 
 APP_TREE = ("start.py", "teddy", "assets")
@@ -477,7 +477,7 @@ def main(argv: list[str]) -> int:
     print(f"Готово за {time.time() - started:.1f} с.")
     print(f"Архив: {ZIP_PATH} ({ZIP_PATH.stat().st_size // 1024} КБ)")
     print(f"Сумма: {SHA_PATH.name}")
-    print("Отдай ребёнку zip: распаковать и дважды щёлкнуть start.bat.")
+    print("Отдай ребёнку zip: распаковать, открыть папку teddy и дважды щёлкнуть start.bat.")
     return 0
 
 

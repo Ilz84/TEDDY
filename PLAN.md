@@ -616,6 +616,22 @@ SSOT по состоянию: `.slim/deepwork/pet-ascii-evolution/progress.md` (
   `tests/test_report.py`; 79 unittest OK, selftest 24/24; smoke с двумя
   учениками, утечек имён нет. CI по-прежнему не проверен — см. §17 п.3.)*
 
+### Этап 6.10. Инструкция для новичка (docs-аудит)
+- [x] README: раздел «Если ты впервые видишь терминал», прямая ссылка на
+  репозиторий и Download ZIP, пошаговый запуск для Windows, Android/Termux
+  (`pkg`, `termux-setup-storage`, `cd`, `install.sh`) и Linux/macOS; оговорка
+  про `python`/`python3`; таблица быстрых симптомов и решений.
+- [x] `docs/teacher-guide.md`: исправлено «копируйте папку `teddy/`» на весь
+  проект; уточнено, что обычный embeddable Python рядом с проектом `start.bat`
+  не находит — нужна portable-сборка TEDDY; добавлено, как открыть терминал
+  и сохранить `address.txt` в Блокноте.
+- [x] `docs/school-checklist.md`: «не требует установки» уточнено (Python
+  3.10+ или portable-сборка), добавлена проверка `--selftest`.
+- [x] Исправлены расхождения: `start.bat` ссылался на несуществующий
+  `README.txt`; `tools/build_windows.py` ждал устаревшие «18/18 PASS»
+  (теперь 24/24), README уточняет папку `teddy` в portable-zip.
+- DoD: человек без опыта открывает README и доходит до первого `привет`.
+
 ---
 
 ## Решения, которые стоит пересмотреть позже
