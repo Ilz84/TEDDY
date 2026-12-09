@@ -488,10 +488,11 @@ Heartbeat пишет в реестр `head`/`head_branch` (последний к
   Если задать свой `--branch-name`, `RESUME` укажет на уже существующую ветку
   предшественника — сверяйтесь с `head`.
 - **Защитите ветки.** Включите на GitHub branch protection для `master` и
-  `claims` (запрет force-push и удаления) — иначе один неосторожный force-push
-  уничтожит весь реестр или историю. *Проверено: на приватном репозитории без
-  платного плана GitHub отдаёт `403 Upgrade to GitHub Pro` — тогда защита
-  недоступна, и остаётся дисциплина + локальный `pre-push`-хук.*
+  `claims` (запрет force-push и удаления). *Проверено: на приватном репозитории
+  без платного плана GitHub отдаёт `403 Upgrade to GitHub Pro` — защита
+  недоступна.* Замена — локальный хук `.githooks/pre-push`: включить один раз на
+  каждом ПК командой `git config core.hooksPath .githooks`; он отклоняет
+  force-push и удаление `master`/`claims` (обход — `git push --no-verify`).
 
 ---
 
@@ -620,3 +621,4 @@ Scale-effort: простые задачи — 1 агент; сравнение �
 - [ ] При работе с нескольких ПК: задача взята через `tools/claim.py claim`
       (коды `2` = занято, брать нельзя), регулярно `heartbeat --progress`,
       после merge — `release`; handover — `takeover`.
+- [ ] Включён локальный хук защиты веток: `git config core.hooksPath .githooks`.

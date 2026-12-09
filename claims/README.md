@@ -140,3 +140,8 @@ uv run --python 3.11 python tools/claim.py reap
   числом чужие лизы не переписываются.
 - `claims/README.md` и `claims/_template.json` — заготовки в `master`; сами
   claim-файлы живут **только** на ветке `claims`.
+- **Защита веток.** На приватном репозитории без платного плана GitHub
+  branch protection недоступен. Вместо него — локальный хук
+  `.githooks/pre-push` (включается `git config core.hooksPath .githooks`):
+  он отклоняет force-push и удаление `master`/`claims`. Обход — `git push
+  --no-verify` (осознанно).
