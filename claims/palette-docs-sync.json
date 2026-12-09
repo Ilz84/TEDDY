@@ -1,0 +1,14 @@
+{
+  "task_id": "palette-docs-sync",
+  "owner": "ilz84",
+  "pc_id": "ilz84",
+  "branch": "agent/ilz84/palette-docs-sync",
+  "started_at": "2026-12-09T09:15:14Z",
+  "heartbeat_at": "2026-12-09T09:15:14Z",
+  "ttl_seconds": 1800,
+  "head": null,
+  "head_branch": null,
+  "progress": "",
+  "prev_owners": [],
+  "note": "DEFAULT_PALETTE по G5 + синхронизация доков G0-G6"
+}
