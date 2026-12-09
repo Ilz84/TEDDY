@@ -97,6 +97,26 @@ class MemoryLimitsTest(unittest.TestCase):
         self.assertEqual(len(history[1]["content"]), MAX_MESSAGE_CHARS)
         self.assertTrue(history[1]["content"].endswith(TRUNCATED_MARK))
 
+    def test_leading_tool_message_is_dropped_with_trimmed_call(self) -> None:
+        call = {
+            "id": "call-1",
+            "type": "function",
+            "function": {"name": "list_files", "arguments": "{}"},
+        }
+        messages = [
+            {"role": "assistant", "content": "ок", "tool_calls": [call]},
+            {"role": "tool", "content": "т" * 20_000, "tool_call_id": "call-1"},
+        ] + [
+            {"role": "user", "content": "у" * 20_000} for _ in range(19)
+        ]
+        self._write_raw({"messages": messages, "facts": {}})
+
+        memory = Memory(self.path)
+        history = memory.history()
+        self.assertEqual(len(history), 19)
+        self.assertNotEqual(history[0]["role"], "tool")
+        self.assertFalse(any(message.get("role") == "tool" for message in history))
+
     def test_broken_json_starts_empty(self) -> None:
         self._write_raw("{ это не json")
 
