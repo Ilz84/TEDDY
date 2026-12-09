@@ -99,20 +99,18 @@ def play(kind: str, stage: str, tier: str, speed: float, force: bool) -> None:
     print(f"{kind}/{stage} idle — {len(data['frames'])} кадров, {w}×{h}, "
           f"{tier}, {int(delay * 1000)} мс (Ctrl+C — выход)")
     try:
+        prev_lines = 0
         while True:
-            for i, frame in enumerate(data["frames"]):
+            for frame in data["frames"]:
                 body = render_frame(frame, w, h, sgr, reset)
                 lines = body.split("\n")
-                if i == 0:
-                    out.write("\n")
-                else:
-                    # вернуться в начало предыдущего кадра: на строку выше
-                    # приходится подниматься (len строк) + 1 (перевод строки
-                    # после последней строки предыдущего кадра)
-                    out.write(f"\x1b[{len(lines)}A\x1b[{len(lines) + 1}D\x1b[0J")
+                if prev_lines:
+                    # вернуться в начало предыдущего кадра и стереть хвост
+                    out.write(f"\x1b[{prev_lines}A\x1b[0J")
                 for line in lines:
                     out.write("\x1b[2K" + line + "\n")
                 out.flush()
+                prev_lines = len(lines)
                 time.sleep(delay)
     except KeyboardInterrupt:
         out.write("\x1b[0m\n")
