@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 
+from . import i18n
 from .brain import Brain
 from .config import facts_line
 from .memory import Memory
@@ -56,7 +57,7 @@ class Agent:
             try:
                 reply = self.brain.ask(messages, TOOL_SCHEMAS)
             except Exception:
-                return "Ой! Я задумался и запутался. Попробуй написать ещё раз."
+                return i18n.tr("loop.brain_error")
 
             if not isinstance(reply, dict):
                 reply = {}
@@ -87,7 +88,7 @@ class Agent:
                     )
 
                 if not prepared:
-                    text = "Я попробовал позвать инструмент, но не понял как."
+                    text = i18n.tr("loop.bad_tool_call")
                     self.memory.add_message("assistant", text)
                     return text
 
@@ -118,11 +119,11 @@ class Agent:
 
             text = reply.get("text")
             if not isinstance(text, str) or not text.strip():
-                text = "Я тут! Но не придумал, что сказать. Спроси меня ещё раз."
+                text = i18n.tr("loop.empty_reply")
 
             self.memory.add_message("assistant", text)
             if self.state is not None:
                 self.state.set("talked", True)
             return text
 
-        return "(Тедди задумался и остановился.)"
+        return i18n.tr("loop.stopped")

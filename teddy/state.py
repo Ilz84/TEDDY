@@ -10,6 +10,8 @@ import json
 from pathlib import Path
 from typing import Any
 
+from . import i18n
+
 SCHEMA_VERSION = 2
 
 DEFAULT_STATE: dict = {
@@ -44,6 +46,41 @@ BADGES: dict[int, str] = {
     11: "Библиотекарь",
     12: "Мастер",
 }
+
+# Стабильные id бейджей для переводов. Хранимые значения в state.json —
+# по-прежнему русские названия из BADGES; меняем только отображение.
+BADGE_KEYS: dict[int, str] = {
+    0: "wake",
+    1: "home",
+    2: "diary",
+    3: "spark",
+    4: "helper",
+    5: "mind",
+    6: "craft",
+    7: "pilot",
+    8: "temper",
+    9: "host",
+    10: "memory",
+    11: "librarian",
+    12: "master",
+}
+
+_BADGE_IDS = {name: BADGE_KEYS[level] for level, name in BADGES.items()}
+
+
+def badge_label(value: Any) -> str:
+    """Перевести бейдж по русскому названию или стабильному id.
+
+    Неизвестное значение возвращается как есть: бейджи в state.json —
+    пользовательские данные, их нельзя терять.
+    """
+    text = str(value)
+    badge_id = _BADGE_IDS.get(text)
+    if badge_id is None and text in BADGE_KEYS.values():
+        badge_id = text
+    if badge_id is None:
+        return text
+    return i18n.tr(f"badge.{badge_id}")
 
 
 class State:

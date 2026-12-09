@@ -37,10 +37,10 @@ from teddy.config import (  # noqa: E402
 )
 from teddy.loop import Agent  # noqa: E402
 from teddy.memory import Memory  # noqa: E402
-from teddy.state import BADGES, SCHEMA_VERSION, State  # noqa: E402
+from teddy.state import BADGES, SCHEMA_VERSION, State, badge_label  # noqa: E402
 from teddy.tools import TOOL_SCHEMAS, Toolbox  # noqa: E402
 from teddy.ascii import PET_KINDS, STAGE_NAMES, Pet, stage_for_level  # noqa: E402
-from teddy import ui  # noqa: E402
+from teddy import i18n, ui  # noqa: E402
 from teddy.doctor import run_doctor  # noqa: E402
 from teddy.report import (  # noqa: E402
     REPORT_FORMAT,
@@ -51,110 +51,34 @@ from teddy.report import (  # noqa: E402
     render_text,
 )
 
-NEXT_STEPS: dict[int, str] = {
-    0: "Напиши Тедди что-нибудь в чате, а потом выполни: python start.py check",
-    1: (
-        "Создай папку teddy_home и файл address.txt с адресом дома Тедди. "
-        "Потом выполни: python start.py check"
-    ),
-    2: (
-        "Создай файл teddy_home/diary.txt и запиши туда первую запись. "
-        "Потом выполни: python start.py check"
-    ),
-    3: (
-        "Создай teddy_home/hello.py: пусть Тедди спросит имя и поздоровается. "
-        "Потом выполни: python start.py check"
-    ),
-    4: (
-        "Создай teddy_home/helper.py: обратный отсчёт с функцией и циклом. "
-        "Потом выполни: python start.py check"
-    ),
-    5: (
-        "Подключи мозг: python start.py brain (можно начать с демо-режима). "
-        "Потом выполни: python start.py check"
-    ),
-    6: (
-        "Поговори с Тедди и попроси: посчитай 2+2. "
-        "Потом выполни: python start.py check"
-    ),
-    7: (
-        "Попроси Тедди решить задачу в два шага: посчитай 2+2 и 3+3. "
-        "Потом выполни: python start.py check"
-    ),
-    8: (
-        "Настрой имя и характер Тедди: python start.py character. "
-        "Потом выполни: python start.py check"
-    ),
-    9: (
-        "Создай паспорт питомца: python start.py passport. "
-        "Потом выполни: python start.py check"
-    ),
-    10: (
-        "Расскажи Тедди о себе и попроси запомнить: «запомни, что меня зовут …». "
-        "Потом выполни: python start.py check"
-    ),
-    11: (
-        "Попроси Тедди найти слово в файлах: «найди космос». "
-        "Потом выполни: python start.py check"
-    ),
-    12: (
-        "Дай Тедди задачу с двумя инструментами: «посчитай 2+2 и запиши в файл». "
-        "Потом выполни: python start.py check"
-    ),
-}
+# Строки интерфейса берём из teddy/locales через i18n в момент показа:
+# язык выбирается в main() уже после чтения config.json, поэтому константы
+# на уровне модуля вычислять нельзя.
 
-DOCTOR_INTRO = (
-    "Проверяю твоего Тедди: окружение, файлы и мозг. "
-    "Если что-то сломано — подскажу, как починить."
-)
 
-HELP_TEXT = """TEDDY — твой ИИ-питомец.
+def next_steps() -> dict[int, str]:
+    """Подсказки «что делать дальше» для уровней 0–12."""
+    return {level: i18n.tr(f"start.next_steps.{level}") for level in range(13)}
 
-Команды:
-  python start.py             поговорить с Тедди
-  python start.py check       проверить текущий уровень
-  python start.py status      показать уровень, бейджи и подсказку
-  python start.py brain       подключить мозг (демо / Ollama / облако)
-  python start.py tools       показать инструменты Тедди
-  python start.py character   настроить имя и характер Тедди
-  python start.py passport    создать паспорт питомца
-  python start.py pet         показать и переименовать питомца
-  python start.py expressions  показать мимику (улыбка, подмигивание, ушки, моргание)
-  python start.py migrate     обновить формат state.json до новой версии
-  python start.py reset       сбросить прогресс (сохранит state.json.bak)
-  python start.py export      сохранить прогресс и паспорт в файл
-  python start.py report [папка]  статистика класса для учителя (файл в teddy_home/)
-  python start.py doctor      проверить, что всё готово к игре
-  python start.py --no-anim   без анимации (или TEDDY_ASCII=0)
-  python start.py --plain   без цвета и анимации, простые символы
-  python start.py help        эта справка
-  python start.py --selftest  самопроверка проекта
 
-То же самое можно включить навсегда в config.json:
-  "display": {"color": "mono", "animation": "off", "glyphs": "ascii"}
+def _hint(level: int) -> str:
+    try:
+        number = int(level)
+    except (TypeError, ValueError):
+        number = 0
+    if 0 <= number <= 12:
+        return i18n.tr(f"start.next_steps.{number}")
+    return i18n.tr("start.next_steps.done")
 
-Если что-то не работает: python start.py doctor (чинит файлы: doctor --fix).
 
-Можно запускать и одним кликом: start.bat (Windows) или start.sh (Termux/Linux).
+def doctor_intro() -> str:
+    """Вступление команды doctor (переводится лениво)."""
+    return i18n.tr("start.doctor.intro")
 
-Уровни:
-  0 «Пробуждение» — поговори с Тедди.
-  1 «Дом»         — создай teddy_home/address.txt с адресом.
-  2 «Дневник»     — создай teddy_home/diary.txt с первой записью.
-  3 «Искра»       — создай teddy_home/hello.py (первая программа).
-  4 «Помощник»    — создай teddy_home/helper.py (функция, if, цикл).
-  5 «Ум»          — подключи мозг: python start.py brain.
-  6 «Умелец»      — попроси Тедди посчитать: посчитай 2+2.
-  7 «Пилот»       — задача в два шага: посчитай 2+2 и 3+3.
-  8 «Характер»    — настрой имя и характер: python start.py character.
-  9 «Хозяин»      — создай паспорт питомца: python start.py passport.
 
-Продолжение (необязательное):
-  10 «Память»        — попроси запомнить: «запомни, что меня зовут …».
-  11 «Библиотекарь»  — попроси найти: «найди космос».
-  12 «Мастер»        — две задачи сразу: «посчитай 2+2 и запиши в файл».
-
-В чате напиши «выход» или «exit», чтобы закончить."""
+def help_text() -> str:
+    """Текст справки (переводится лениво)."""
+    return i18n.tr("start.help")
 
 
 # --- Подготовка файлов -------------------------------------------------
@@ -182,10 +106,6 @@ def ensure_files(root: Path) -> dict:
     return {"config": config, "memory": memory, "state": state}
 
 
-def _hint(level: int) -> str:
-    return NEXT_STEPS.get(level, "Все уровни закваски пройдены! Учи Тедди новому.")
-
-
 # --- Питомец -----------------------------------------------------------
 
 
@@ -199,7 +119,7 @@ def _make_pet(config: dict, state: State) -> Pet:
     persona = _persona(config)
     return Pet(
         kind=str(config.get("pet_kind") or "bear"),
-        name=str(persona.get("name") or "Тедди"),
+        name=str(persona.get("name") or i18n.tr("ui.default_name")),
         level=int(state.get("level", 0)),
     )
 
@@ -211,23 +131,21 @@ def _ensure_pet_identity(root: Path, config: dict) -> dict:
 
     if not str(persona.get("name") or "").strip():
         try:
-            name = ui.ask("Как зовут твоего питомца? [Тедди]: ").strip()
+            name = ui.ask(i18n.tr("start.pet.ask_name")).strip()
         except (EOFError, KeyboardInterrupt):
             name = ""
-        persona["name"] = name or "Тедди"
+        persona["name"] = name or i18n.tr("ui.default_name")
         config["persona"] = persona
         changed = True
 
     if not str(config.get("pet_kind") or "").strip():
-        print(ui.wrap_text(
-            "Кого вырастим? 1 — мишка (готов), 2 — кот (скоро), 3 — лиса (скоро)"
-        ))
+        print(ui.wrap_text(i18n.tr("start.pet.ask_kind")))
         try:
-            choice = ui.ask("Выбери 1/2/3 [1]: ").strip() or "1"
+            choice = ui.ask(i18n.tr("start.pet.choose")).strip() or "1"
         except (EOFError, KeyboardInterrupt):
             choice = "1"
         if choice != "1":
-            ui.info("Этот питомец ещё спит. Начнём с мишки — он уже готов!")
+            ui.info(i18n.tr("start.pet.not_ready"))
         config["pet_kind"] = "bear"
         changed = True
 
@@ -278,12 +196,12 @@ def onboard_brain(root: Path, config: dict) -> dict:
     if probe_ollama(config):
         config["backend"] = "ollama"
         _save_config(root, config)
-        ui.info("Нашёл локальный мозг Ollama — включаю его!")
+        ui.info(i18n.tr("start.onboard.local_brain"))
     else:
         config["backend"] = "mock"
         _save_config(root, config)
-        ui.info("Я работаю в учебном режиме: понимаю команды и примеры даже без интернета.")
-        ui.info("Когда захочешь настоящий ИИ-мозг — набери: python start.py brain")
+        ui.info(i18n.tr("start.onboard.mock"))
+        ui.info(i18n.tr("start.onboard.mock_hint"))
     return config
 
 
@@ -306,32 +224,32 @@ def _probe_brain(config: dict) -> tuple[bool, str]:
             [{"role": "user", "content": "Поздоровайся одним коротким словом."}]
         )
     except Exception:
-        return False, "Мозг не ответил. Попробуй ещё раз или включи демо-режим."
+        return False, i18n.tr("start.brain.no_reply")
 
     text = reply.get("text", "") if isinstance(reply, dict) else ""
     text = str(text).strip()
     if not text:
-        return False, "Мозг промолчал. Проверь настройки."
+        return False, i18n.tr("start.brain.silent")
     if any(marker in text for marker in _BRAIN_ERROR_MARKERS):
         return False, text
     return True, text
 
 
 def cmd_brain(root: Path, config: dict, state: State) -> int:
-    print("Текущий мозг: " + str(config.get("backend", "mock")))
-    print("  1 — учебный режим (mock): без интернета, для тренировки")
-    print("  2 — локальный (Ollama): модель на твоём компьютере")
-    print("  3 — облачный (cloud): нужен ключ и интернет, ключ даёт взрослый")
+    print(i18n.tr("start.brain.current", backend=str(config.get("backend", "mock"))))
+    print(i18n.tr("start.brain.option_mock"))
+    print(i18n.tr("start.brain.option_ollama"))
+    print(i18n.tr("start.brain.option_cloud"))
     try:
-        choice = ui.ask("Выбери 1/2/3 [1]: ").strip() or "1"
+        choice = ui.ask(i18n.tr("start.pet.choose")).strip() or "1"
     except (EOFError, KeyboardInterrupt):
         choice = "1"
 
     if choice == "2":
         config["backend"] = "ollama"
         try:
-            url = ui.ask("Адрес Ollama [http://localhost:11434]: ").strip()
-            model = ui.ask("Модель [qwen3.5:4b]: ").strip()
+            url = ui.ask(i18n.tr("start.brain.ask_ollama_url")).strip()
+            model = ui.ask(i18n.tr("start.brain.ask_model")).strip()
         except (EOFError, KeyboardInterrupt):
             url = model = ""
         config["ollama_url"] = url or "http://localhost:11434"
@@ -339,9 +257,9 @@ def cmd_brain(root: Path, config: dict, state: State) -> int:
     elif choice == "3":
         config["backend"] = "cloud"
         try:
-            base = ui.ask("Адрес API [https://openrouter.ai/api/v1]: ").strip()
-            model = ui.ask("Модель облака: ").strip()
-            key = ui.ask("Ключ API (вводит взрослый): ").strip()
+            base = ui.ask(i18n.tr("start.brain.ask_cloud_url")).strip()
+            model = ui.ask(i18n.tr("start.brain.ask_cloud_model")).strip()
+            key = ui.ask(i18n.tr("start.brain.ask_cloud_key")).strip()
         except (EOFError, KeyboardInterrupt):
             base = model = key = ""
         config["cloud_base_url"] = base or "https://openrouter.ai/api/v1"
@@ -352,29 +270,31 @@ def cmd_brain(root: Path, config: dict, state: State) -> int:
 
     _save_config(root, config)
 
-    ui.info("Проверяю мозг…")
+    ui.info(i18n.tr("start.brain.probing"))
     ok, text = _probe_brain(config)
     if ok:
         state.set("brain_tested", True)
         state.save()
-        ui.say(text[:200], str(_persona(config).get("name") or "Тедди"))
-        ui.info("Мозг работает! Выполни: python start.py check")
+        ui.say(
+            text[:200], str(_persona(config).get("name") or i18n.tr("ui.default_name"))
+        )
+        ui.info(i18n.tr("start.brain.ok"))
     else:
         ui.error(text)
-        ui.info("Можно вернуться в демо-режим: python start.py brain → выбери 1.")
+        ui.info(i18n.tr("start.brain.back_to_mock"))
     return 0
 
 
 def cmd_tools() -> int:
-    print("Инструменты Тедди:")
+    print(i18n.tr("start.tools.title"))
     for schema in TOOL_SCHEMAS:
         function = schema.get("function", {}) if isinstance(schema, dict) else {}
-        print(
-            "  • "
-            + str(function.get("name"))
-            + " — "
-            + str(function.get("description"))
-        )
+        name = str(function.get("name"))
+        key = f"tools.schema.{name}"
+        description = i18n.tr(key)
+        if description == key:
+            description = str(function.get("description"))
+        print("  • " + name + " — " + description)
     return 0
 
 
@@ -383,12 +303,14 @@ def cmd_character(root: Path, config: dict, state: State) -> int:
     if not isinstance(persona, dict):
         persona = {}
 
-    current_name = str(persona.get("name") or "Тедди")
+    current_name = str(persona.get("name") or i18n.tr("ui.default_name"))
     try:
-        name = ui.ask(f"Как зовут Тедди? [{current_name}]: ").strip()
-        print("Характер: 1 — дружелюбный, 2 — шутник, 3 — спокойный")
-        choice = ui.ask("Выбери 1/2/3 [1]: ").strip() or "1"
-        favorite = ui.ask("Любимая тема (например, космос): ").strip()
+        name = ui.ask(
+            i18n.tr("start.character.ask_name", name=current_name)
+        ).strip()
+        print(i18n.tr("start.character.choices"))
+        choice = ui.ask(i18n.tr("start.pet.choose")).strip() or "1"
+        favorite = ui.ask(i18n.tr("start.character.ask_favorite")).strip()
     except (EOFError, KeyboardInterrupt):
         name = choice = favorite = ""
 
@@ -405,12 +327,24 @@ def cmd_character(root: Path, config: dict, state: State) -> int:
     state.set("persona_set", True)
     state.save()
 
+    # Хранимые значения характера остаются русскими; для показа переводим.
+    character_key = {
+        "дружелюбный": "start.character.friendly",
+        "шутник": "start.character.joker",
+        "спокойный": "start.character.calm",
+    }.get(persona["character"])
+    character_label = (
+        i18n.tr(character_key) if character_key else str(persona["character"])
+    )
     ui.say(
-        f"Готово! Теперь меня зовут {persona['name']}, "
-        f"характер — {persona['character']}.",
+        i18n.tr(
+            "start.character.done",
+            name=persona["name"],
+            character=character_label,
+        ),
         persona["name"],
     )
-    ui.info("Поговори со мной: python start.py. Потом проверь: python start.py check")
+    ui.info(i18n.tr("start.character.hint"))
     return 0
 
 
@@ -450,14 +384,17 @@ def cmd_passport(root: Path, config: dict, state: State) -> int:
     try:
         path = _write_passport(root, config, state)
     except OSError:
-        ui.error("Не получилось сохранить паспорт. Проверь, что папка проекта доступна.")
+        ui.error(i18n.tr("start.passport.error"))
         return 1
 
     state.set("packaged", True)
     state.save()
-    ui.say("Паспорт готов!", config.get("persona", {}).get("name") or "Тедди")
-    ui.info("Файл: " + str(path))
-    ui.info("Проверь уровень: python start.py check")
+    ui.say(
+        i18n.tr("start.passport.ready"),
+        config.get("persona", {}).get("name") or i18n.tr("ui.default_name"),
+    )
+    ui.info(i18n.tr("start.passport.file", path=str(path)))
+    ui.info(i18n.tr("start.passport.check"))
     return 0
 
 
@@ -486,16 +423,15 @@ def cmd_chat(root: Path, config: dict, memory: Memory, state: State) -> int:
     ui.banner()
     pet.play("idle", cycles=1, delay=0.1)
     # say/info сами переносят по ширине с учётом префикса — не оборачиваем дважды.
-    ui.say(
-        f"Привет! Я {pet_name}, твой питомец. "
-        "Напиши мне «привет» — я отвечу!",
-        pet_name,
-    )
+    ui.say(i18n.tr("start.chat.greeting", name=pet_name), pet_name)
     ui.info(
-        "Я живу на уровне " + str(state.get("level", 0))
-        + ". Подсказка: " + _hint(state.get("level", 0))
+        i18n.tr(
+            "start.chat.level_hint",
+            level=str(state.get("level", 0)),
+            hint=_hint(state.get("level", 0)),
+        )
     )
-    ui.info("Чтобы закончить, напиши «выход» или «exit».")
+    ui.info(i18n.tr("start.chat.exit_hint"))
     print()
 
     while True:
@@ -503,14 +439,14 @@ def cmd_chat(root: Path, config: dict, memory: Memory, state: State) -> int:
             text = ui.ask()
         except (EOFError, KeyboardInterrupt):
             print()
-            ui.info(f"Пока-пока! {pet_name} будет скучать.")
+            ui.info(i18n.tr("start.chat.bye", name=pet_name))
             break
 
         if not text.strip():
             continue
 
         if text.strip().lower() in {"выход", "exit", "quit", "q"}:
-            ui.info(f"Пока-пока! {pet_name} будет скучать.")
+            ui.info(i18n.tr("start.chat.bye", name=pet_name))
             break
 
         pet.play("think", cycles=1, delay=0.08)
@@ -530,25 +466,25 @@ def cmd_expressions(root: Path, config: dict, state: State) -> int:
     print(pet.label())
 
     steps = [
-        ("Улыбка", "smile", 1, None),
-        ("Подмигиваю правым глазом", "wink", 1, "right"),
-        ("Подмигиваю дважды", "wink", 2, "right"),
-        ("Шевелю ушками", "ears", 1, None),
-        ("Моргаю", "blink", 1, None),
+        (i18n.tr("start.expressions.smile"), "smile", 1, None),
+        (i18n.tr("start.expressions.wink_right"), "wink", 1, "right"),
+        (i18n.tr("start.expressions.wink_twice"), "wink", 2, "right"),
+        (i18n.tr("start.expressions.ears"), "ears", 1, None),
+        (i18n.tr("start.expressions.blink"), "blink", 1, None),
     ]
     for title, name, times, side in steps:
         ui.info(title + "…")
         pet.play_expression(name, times=times, side=side)
 
     if not sys.stdout.isatty():
-        ui.info("Мимика видна в настоящем терминале (не в пайпе).")
+        ui.info(i18n.tr("start.expressions.tty_only"))
     return 0
 
 
 def cmd_check(root: Path, config: dict, state: State) -> int:
     level = int(state.get("level", 0))
     pet_before = _make_pet(config, state)
-    ui.info(f"Проверяю уровень {level}…")
+    ui.info(i18n.tr("start.check.checking", level=str(level)))
     passed, message = run_check(level, root, state)
 
     if not passed:
@@ -568,9 +504,12 @@ def cmd_check(root: Path, config: dict, state: State) -> int:
         pet_after.play("levelup", cycles=2, delay=0.12)
 
     if badge:
-        ui.say(f"Новый бейдж: «{badge}»!", pet_after.name)
+        ui.say(
+            i18n.tr("start.check.badge", badge=badge_label(badge)),
+            pet_after.name,
+        )
     new_level = int(state.get("level", 0))
-    ui.info("Дальше: " + _hint(new_level))
+    ui.info(i18n.tr("start.check.next", hint=_hint(new_level)))
     return 0
 
 
@@ -579,29 +518,37 @@ def cmd_status(config: dict, state: State) -> int:
     badges = state.get("badges", [])
     pet = _make_pet(config, state)
 
-    print(ui.wrap_text("Питомец: " + pet.label()))
-    print(ui.wrap_text("Уровень: " + str(level)))
+    print(ui.wrap_text(i18n.tr("start.status.pet", pet=pet.label())))
+    print(ui.wrap_text(i18n.tr("start.status.level", level=str(level))))
     if badges:
-        print(ui.wrap_text("Бейджи: " + ", ".join("«" + str(item) + "»" for item in badges)))
+        badge_text = ", ".join("«" + badge_label(item) + "»" for item in badges)
+        print(ui.wrap_text(i18n.tr("start.status.badges", badges=badge_text)))
     else:
-        print(ui.wrap_text("Бейджи: пока нет"))
+        print(
+            ui.wrap_text(
+                i18n.tr(
+                    "start.status.badges",
+                    badges=i18n.tr("start.status.no_badges"),
+                )
+            )
+        )
 
     if state.get("talked"):
-        print(ui.wrap_text("Твой питомец уже слышал твой голос."))
+        print(ui.wrap_text(i18n.tr("start.status.talked")))
 
     pet.show("idle")
-    ui.info("Подсказка: " + _hint(level))
+    ui.info(i18n.tr("start.status.hint", hint=_hint(level)))
     return 0
 
 
 def cmd_pet(root: Path, config: dict, state: State) -> int:
     """Показать питомца и дать ему новое имя."""
     pet = _make_pet(config, state)
-    ui.info("Твой питомец: " + pet.label())
+    ui.info(i18n.tr("start.pet.show", pet=pet.label()))
     pet.play("idle", cycles=2, delay=0.12)
 
     try:
-        name = ui.ask(f"Новое имя питомца [{pet.name}]: ").strip()
+        name = ui.ask(i18n.tr("start.pet.ask_new_name", name=pet.name)).strip()
     except (EOFError, KeyboardInterrupt):
         name = ""
 
@@ -610,9 +557,9 @@ def cmd_pet(root: Path, config: dict, state: State) -> int:
         persona["name"] = name
         config["persona"] = persona
         _save_config(root, config)
-        ui.say(f"Теперь меня зовут {name}!", name)
+        ui.say(i18n.tr("start.pet.renamed", name=name), name)
     else:
-        ui.info("Имя не менял.")
+        ui.info(i18n.tr("start.pet.unchanged"))
     return 0
 
 
@@ -625,15 +572,14 @@ def cmd_migrate(root: Path, state: State) -> int:
         return 1
     except OSError as exc:
         ui.error(
-            "не получилось обновить state.json: "
-            f"{exc.__class__.__name__}. Проверь папку проекта."
+            i18n.tr("start.migrate.error", error=exc.__class__.__name__)
         )
         return 1
 
     if new > old:
-        print(f"state.json: версия {old} → {new} (бэкап state.json.bak)")
+        print(i18n.tr("start.migrate.upgraded", old=str(old), new=str(new)))
     else:
-        print(f"state.json уже актуален (версия {new})")
+        print(i18n.tr("start.migrate.actual", new=str(new)))
     return 0
 
 
@@ -646,22 +592,18 @@ def cmd_reset(root: Path, state: State, assume_yes: bool) -> int:
         except (AttributeError, ValueError):
             interactive = False
         if not interactive:
-            ui.error(
-                "для сброса в неинтерактивном режиме нужно подтверждение."
-            )
-            ui.info("Запусти: python start.py reset --yes")
+            ui.error(i18n.tr("start.reset.need_confirm"))
+            ui.info(i18n.tr("start.reset.run_yes"))
             return 1
 
         try:
-            answer = ui.ask(
-                "Сбросить прогресс? Старое состояние сохранится в state.json.bak. "
-                "Напиши «да»: "
-            )
+            answer = ui.ask(i18n.tr("start.reset.prompt"))
         except (EOFError, KeyboardInterrupt):
             answer = ""
 
-        if answer.strip().lower() != "да":
-            print("Отмена, ничего не меняю")
+        yes_words = {"yes"} if i18n.current_lang() == "en" else {"да"}
+        if answer.strip().lower() not in yes_words:
+            print(i18n.tr("start.reset.cancelled"))
             return 0
 
     path = state.path
@@ -670,13 +612,12 @@ def cmd_reset(root: Path, state: State, assume_yes: bool) -> int:
             path.replace(path.with_name(path.name + ".bak"))
         except OSError as exc:
             ui.error(
-                "не получилось сохранить бэкап state.json: "
-                f"{exc.__class__.__name__}."
+                i18n.tr("start.reset.backup_error", error=exc.__class__.__name__)
             )
             return 1
 
     state.reset()
-    print("Готово: прогресс сброшен, начинаем с уровня 0.")
+    print(i18n.tr("start.reset.done"))
     return 0
 
 
@@ -696,7 +637,7 @@ def cmd_export(
         target = target.resolve()
         target.relative_to(root_resolved)
     except (OSError, ValueError):
-        ui.error("можно сохранять только внутри папки проекта")
+        ui.error(i18n.tr("start.export.outside"))
         return 1
 
     persona = _persona(config)
@@ -719,13 +660,11 @@ def cmd_export(
         )
         passport = _write_passport(root, config, state)
     except OSError:
-        ui.error(
-            "не получилось сохранить экспорт. Проверь, что папка проекта доступна."
-        )
+        ui.error(i18n.tr("start.export.error"))
         return 1
 
-    print("Экспорт прогресса: " + str(target))
-    print("Паспорт питомца: " + str(passport))
+    print(i18n.tr("start.export.progress", path=str(target)))
+    print(i18n.tr("start.export.passport", path=str(passport)))
     return 0
 
 
@@ -745,11 +684,8 @@ def cmd_report(
 
     files = find_progress_files([source_path])
     if not files:
-        ui.info("не нашёл progress.json.")
-        print(
-            "Положи progress.json учеников в папку или укажи файл: "
-            "python start.py export"
-        )
+        ui.info(i18n.tr("start.report.not_found"))
+        print(i18n.tr("start.report.hint"))
         return 1
 
     base = source_path if source_path.is_dir() else source_path.parent
@@ -771,7 +707,7 @@ def cmd_report(
         target = target.resolve()
         target.relative_to(root_resolved)
     except (OSError, ValueError):
-        ui.error("можно сохранять только внутри папки проекта")
+        ui.error(i18n.tr("start.export.outside"))
         return 1
 
     if as_json:
@@ -788,31 +724,35 @@ def cmd_report(
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(text + "\n", encoding="utf-8")
     except OSError:
-        ui.error(
-            "не получилось сохранить отчёт. Проверь, что папка проекта доступна."
-        )
+        ui.error(i18n.tr("start.report.error"))
         return 1
 
     if as_json:
-        print(f"Отчёт: {target} (учеников: {report['total']})")
+        print(
+            i18n.tr(
+                "start.report.json_saved",
+                path=str(target),
+                total=str(report["total"]),
+            )
+        )
     else:
         print(text)
         print()
-        print("Отчёт: " + str(target))
+        print(i18n.tr("start.report.text_saved", path=str(target)))
     return 0
 
 
 def cmd_help() -> int:
-    print(ui.wrap_text(HELP_TEXT))
+    print(ui.wrap_text(help_text()))
     return 0
 
 
 def cmd_doctor(root: Path, fix: bool = False) -> int:
     """Диагностика окружения; с --fix чинит повреждённые файлы."""
-    ui.info(DOCTOR_INTRO)
+    ui.info(doctor_intro())
     if run_doctor(root, fix=fix):
         return 1
-    ui.info("Готов играть: python start.py")
+    ui.info(i18n.tr("start.doctor.ready"))
     return 0
 
 
@@ -1509,12 +1449,17 @@ def main(argv: list[str]) -> int:
         args = [item for item in args if item != "--no-anim"]
 
     if "--selftest" in args:
+        # Самопроверка всегда по-русски и не зависит от TEDDY_LANG/config.
+        i18n.configure("ru")
         return _selftest()
 
     data = ensure_files(ROOT)
     config = data["config"]
     memory = data["memory"]
     state = data["state"]
+
+    # Язык выбираем после ensure_files (там читается config.json) и до команд.
+    i18n.configure(i18n.resolve_lang(os.environ, config))
 
     args = _apply_display(config, args)
 
@@ -1554,7 +1499,7 @@ def main(argv: list[str]) -> int:
             item = rest[index]
             if item in ("--out", "-o"):
                 if index + 1 >= len(rest):
-                    ui.error("после --out нужен путь к файлу")
+                    ui.error(i18n.tr("start.report.need_out"))
                     return 1
                 out = rest[index + 1]
                 index += 2
@@ -1572,7 +1517,7 @@ def main(argv: list[str]) -> int:
     if command in ("", "chat", "чат"):
         return cmd_chat(ROOT, config, memory, state)
 
-    ui.error(f"я не знаю команду «{args[1]}».")
+    ui.error(i18n.tr("start.unknown_command", command=str(args[1])))
     print()
     return cmd_help()
 
@@ -1582,11 +1527,8 @@ if __name__ == "__main__":
         sys.exit(main(sys.argv))
     except KeyboardInterrupt:
         print()
-        ui.info("Пока-пока!")
+        ui.info(i18n.tr("start.interrupt"))
         sys.exit(0)
     except Exception:
-        ui.error(
-            "что-то пошло не так. Попробуй запустить ещё раз, "
-            "а если не получится — покажи это взрослому."
-        )
+        ui.error(i18n.tr("start.fatal"))
         sys.exit(1)

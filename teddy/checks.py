@@ -7,6 +7,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+from . import i18n
 from .state import State
 
 
@@ -49,13 +50,15 @@ def _run_python(script: Path, stdin_text: str, root: Path, timeout: float = 5.0)
             env=env,
         )
     except subprocess.TimeoutExpired:
-        return False, "программа работала слишком долго и была остановлена"
+        return False, i18n.tr("checks.run.timeout")
     except OSError as exc:
-        return False, f"не удалось запустить программу: {exc}"
+        return False, i18n.tr("checks.run.start_error", error=str(exc))
 
     output = (proc.stdout or "") + (proc.stderr or "")
     if proc.returncode != 0:
-        return False, output.strip() or f"код выхода {proc.returncode}"
+        return False, output.strip() or i18n.tr(
+            "checks.run.exit_code", code=proc.returncode
+        )
     return True, output
 
 
@@ -65,153 +68,89 @@ def run_check(level: int, root: Path, state: State) -> tuple[bool, str]:
 
     if level == 0:
         if state.get("talked") is True:
-            return True, "Уровень 0 пройден! Тедди проснулся."
-        return (
-            False,
-            "Пока не готово: сначала поговори с Тедди в чате. "
-            "Запусти python start.py и напиши ему пару слов.",
-        )
+            return True, i18n.tr("checks.level0.ok")
+        return False, i18n.tr("checks.level0.fail")
 
     if level == 1:
         address = root / "teddy_home" / "address.txt"
         if _has_text_file(address):
-            return True, "Уровень 1 пройден! У Тедди появился дом."
-        return (
-            False,
-            "Пока не готово: создай папку teddy_home и файл address.txt "
-            "с адресом дома Тедди. Файл не должен быть пустым.",
-        )
+            return True, i18n.tr("checks.level1.ok")
+        return False, i18n.tr("checks.level1.fail")
 
     if level == 2:
         diary = root / "teddy_home" / "diary.txt"
         if _has_text_file(diary):
-            return True, "Уровень 2 пройден! Тедди ведёт дневник."
-        return (
-            False,
-            "Пока не готово: создай файл teddy_home/diary.txt "
-            "и запиши в него первую запись дневника Тедди.",
-        )
+            return True, i18n.tr("checks.level2.ok")
+        return False, i18n.tr("checks.level2.fail")
 
     if level == 3:
         hello = root / "teddy_home" / "hello.py"
         if not hello.is_file():
-            return (
-                False,
-                "Пока не готово: создай файл teddy_home/hello.py "
-                "с первой программой Тедди.",
-            )
+            return False, i18n.tr("checks.level3.no_file")
         code = _read_code(hello)
         if "print(" not in code or "input(" not in code:
-            return (
-                False,
-                "Пока не готово: в hello.py нужны и input(...), и print(...). "
-                "Пусть Тедди спросит имя и поздоровается.",
-            )
+            return False, i18n.tr("checks.level3.no_io")
         ok, output = _run_python(hello, "Тест\nТест\nТест\n", root)
         if not ok:
-            return False, "Программа не запустилась. Проверь ошибку: " + output
+            return False, i18n.tr("checks.program.run_failed", output=output)
         if not output.strip():
-            return False, "Программа ничего не вывела. Добавь print(...)."
-        return True, "Уровень 3 пройден! Тедди ожил и умеет говорить."
+            return False, i18n.tr("checks.level3.no_output")
+        return True, i18n.tr("checks.level3.ok")
 
     if level == 4:
         helper = root / "teddy_home" / "helper.py"
         if not helper.is_file():
-            return (
-                False,
-                "Пока не готово: создай файл teddy_home/helper.py "
-                "с обратным отсчётом.",
-            )
+            return False, i18n.tr("checks.level4.no_file")
         code = _read_code(helper)
         has_loop = "for " in code or "while " in code
         if "def " not in code or "input(" not in code or not has_loop:
-            return (
-                False,
-                "Пока не готово: в helper.py нужны функция def, input(...) "
-                "и цикл for или while.",
-            )
+            return False, i18n.tr("checks.level4.no_parts")
         ok, output = _run_python(helper, "3\n", root)
         if not ok:
-            return False, "Программа не запустилась. Проверь ошибку: " + output
+            return False, i18n.tr("checks.program.run_failed", output=output)
         if "1" not in output or "Поехали" not in output:
-            return (
-                False,
-                "Пока не готово: при вводе 3 программа должна отсчитать до 1 "
-                "и напечатать «Поехали!».",
-            )
-        return True, "Уровень 4 пройден! Тедди стал настоящим помощником."
+            return False, i18n.tr("checks.level4.countdown")
+        return True, i18n.tr("checks.level4.ok")
 
     if level == 5:
         if state.get("brain_tested") is True:
-            return True, "Уровень 5 пройден! У Тедди появился настоящий мозг."
-        return (
-            False,
-            "Пока не готово: подключи мозг командой «python start.py brain», "
-            "затем проверь снова.",
-        )
+            return True, i18n.tr("checks.level5.ok")
+        return False, i18n.tr("checks.level5.fail")
 
     if level == 6:
         if state.get("used_tool") is True:
-            return True, "Уровень 6 пройден! Тедди научился пользоваться инструментами."
-        return (
-            False,
-            "Пока не готово: попроси Тедди посчитать, например: посчитай 2+2. "
-            "Затем проверь снова.",
-        )
+            return True, i18n.tr("checks.level6.ok")
+        return False, i18n.tr("checks.level6.fail")
 
     if level == 7:
         if state.get("multi_step") is True:
-            return True, "Уровень 7 пройден! Тедди думает и действует в несколько шагов."
-        return (
-            False,
-            "Пока не готово: попроси Тедди решить задачу в два шага, "
-            "например: посчитай 2+2 и 3+3.",
-        )
+            return True, i18n.tr("checks.level7.ok")
+        return False, i18n.tr("checks.level7.fail")
 
     if level == 8:
         if state.get("persona_set") is True:
-            return True, "Уровень 8 пройден! У Тедди появился характер."
-        return (
-            False,
-            "Пока не готово: настрой имя и характер Тедди командой "
-            "«python start.py character», затем проверь снова.",
-        )
+            return True, i18n.tr("checks.level8.ok")
+        return False, i18n.tr("checks.level8.fail")
 
     if level == 9:
         passport = root / "teddy_home" / "passport.txt"
         if state.get("packaged") is True and _has_text_file(passport):
-            return True, "Уровень 9 пройден! У Тедди есть свой дом и паспорт."
-        return (
-            False,
-            "Пока не готово: создай паспорт питомца командой "
-            "«python start.py passport», затем проверь снова.",
-        )
+            return True, i18n.tr("checks.level9.ok")
+        return False, i18n.tr("checks.level9.fail")
 
     if level == 10:
         if state.get("remembers") is True:
-            return True, "Уровень 10 пройден! Тедди помнит, что ты рассказал."
-        return (
-            False,
-            "Пока не готово: расскажи Тедди о себе и попроси запомнить, "
-            "например: «запомни, что меня зовут …». Затем проверь снова.",
-        )
+            return True, i18n.tr("checks.level10.ok")
+        return False, i18n.tr("checks.level10.fail")
 
     if level == 11:
         if state.get("searched") is True:
-            return True, "Уровень 11 пройден! Тедди умеет искать в своих файлах."
-        return (
-            False,
-            "Пока не готово: попроси Тедди что-нибудь найти, "
-            "например: «найди космос». Затем проверь снова.",
-        )
+            return True, i18n.tr("checks.level11.ok")
+        return False, i18n.tr("checks.level11.fail")
 
     if level == 12:
         if state.get("multi_tool") is True:
-            return True, "Уровень 12 пройден! Тедди пользуется несколькими инструментами сразу."
-        return (
-            False,
-            "Пока не готово: дай Тедди задачу с двумя инструментами, например: "
-            "«посчитай 2+2 и запиши в файл». Затем проверь снова.",
-        )
+            return True, i18n.tr("checks.level12.ok")
+        return False, i18n.tr("checks.level12.fail")
 
-    return False, "Все уровни закваски пройдены! Учи Тедди новому и расти дальше."
+    return False, i18n.tr("checks.all_done")

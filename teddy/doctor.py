@@ -17,7 +17,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-from teddy import assets
+from teddy import assets, i18n
 from teddy.config import DEFAULT_CONFIG, load_config
 from teddy.memory import Memory
 from teddy.state import State
@@ -39,7 +39,7 @@ def _fail(name: str, note: str) -> tuple[bool, str, str]:
 
 def _warn(name: str, note: str) -> tuple[bool, str, str]:
     # Предупреждение не блокирует игру — итоговый вердикт остаётся зелёным.
-    return True, name, "ВНИМАНИЕ: " + note
+    return True, name, i18n.tr("doctor.warning_prefix") + note
 
 
 def _check_python() -> tuple[bool, str, str]:
@@ -47,8 +47,7 @@ def _check_python() -> tuple[bool, str, str]:
     if sys.version_info < (3, 10):
         return _fail(
             "Python 3.10+",
-            f"у тебя {version}. Попроси взрослого установить Python 3.10 или "
-            "новее с python.org (галочка \"Add to PATH\" обязательна!).",
+            i18n.tr("doctor.python.old", version=version),
         )
     return _ok(f"Python {version}")
 
@@ -59,10 +58,13 @@ def _check_terminal() -> tuple[bool, str, str]:
     except (AttributeError, ValueError):
         interactive = False
     if interactive:
-        return _ok("Терминал", "интерактивный, цвета и анимация доступны")
+        return _ok(
+            i18n.tr("doctor.terminal.name"),
+            i18n.tr("doctor.terminal.ok"),
+        )
     return _warn(
-        "Терминал",
-        "вывод ушёл в файл/пайп — анимация отключится сама, это нормально",
+        i18n.tr("doctor.terminal.name"),
+        i18n.tr("doctor.terminal.warn"),
     )
 
 
@@ -87,17 +89,16 @@ def _check_encoding() -> tuple[bool, str, str]:
     stdout_norm = _normalize_encoding(stdout_enc)
     locale_norm = _normalize_encoding(locale_enc)
     if stdout_norm == "utf-8" and locale_norm in ("utf-8", "utf8"):
-        return _ok("Кодировка", "UTF-8")
+        return _ok(i18n.tr("doctor.encoding.name"), "UTF-8")
 
-    shown = stdout_enc or locale_enc or "неизвестно"
+    shown = stdout_enc or locale_enc or i18n.tr("doctor.encoding.unknown")
     if sys.platform.startswith("win"):
         hint = "set PYTHONUTF8=1"
     else:
         hint = "export PYTHONUTF8=1"
     return _warn(
-        "Кодировка",
-        f"вывод в {shown}, а не UTF-8 — русские буквы могут ломаться. "
-        f"Включи UTF-8: {hint} (на Windows ещё помогает chcp 65001).",
+        i18n.tr("doctor.encoding.name"),
+        i18n.tr("doctor.encoding.warn", shown=shown, hint=hint),
     )
 
 
@@ -111,10 +112,8 @@ def _check_write(root: Path) -> tuple[bool, str, str]:
             stream.write("ok")
     except OSError as exc:
         return _fail(
-            "Права записи",
-            f"папка проекта только для чтения ({exc.__class__.__name__}). "
-            "Распакуй TEDDY в другую папку (например, в свою домашнюю) или "
-            "запусти игру из своей папки — тогда прогресс сохранится.",
+            i18n.tr("doctor.write.name"),
+            i18n.tr("doctor.write.fail", error=exc.__class__.__name__),
         )
     finally:
         if temp_path is not None:
@@ -122,24 +121,24 @@ def _check_write(root: Path) -> tuple[bool, str, str]:
                 temp_path.unlink()
             except OSError:
                 pass
-    return _ok("Права записи", "временный файл создан и удалён")
+    return _ok(i18n.tr("doctor.write.name"), i18n.tr("doctor.write.ok"))
 
 
 def _check_json(path: Path, what: str) -> tuple[bool, str, str]:
     """Файл отсутствует — нормально: создастся при первом запуске."""
     if not path.exists():
-        return _ok(what, "появится при первом запуске")
+        return _ok(what, i18n.tr("doctor.json.first_run"))
     try:
         value = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
         return _fail(
             what,
-            f"файл {path.name} повреждён ({exc}). Чинит: python start.py doctor --fix",
+            i18n.tr("doctor.json.broken", file=path.name, error=exc),
         )
     if not isinstance(value, dict):
         return _fail(
             what,
-            f"в {path.name} не объект JSON. Чинит: python start.py doctor --fix",
+            i18n.tr("doctor.json.not_object", file=path.name),
         )
     return _ok(what, path.name)
 
@@ -168,15 +167,25 @@ def _check_assets(config: dict) -> tuple[bool, str, str]:
     if missing:
         shown = ", ".join(missing[:6])
         if len(missing) > 6:
-            shown += f" и ещё {len(missing) - 6}"
+            shown += i18n.tr("doctor.assets.more", count=len(missing) - 6)
         return _fail(
-            "Ассеты питомца",
-            f"{kind}: на месте {present}/{total} кадров. Нет: {shown}. "
-            "Проверь папку assets/ или перекачай проект.",
+            i18n.tr("doctor.assets.name"),
+            i18n.tr(
+                "doctor.assets.fail",
+                kind=kind,
+                present=present,
+                total=total,
+                missing=shown,
+            ),
         )
     return _ok(
-        "Ассеты питомца",
-        f"{kind}: кадров {present}/{total}, meta.json и palette.json на месте",
+        i18n.tr("doctor.assets.name"),
+        i18n.tr(
+            "doctor.assets.ok",
+            kind=kind,
+            present=present,
+            total=total,
+        ),
     )
 
 
@@ -184,7 +193,10 @@ def _check_brain(config: dict) -> tuple[bool, str, str]:
     backend = str(config.get("backend") or "mock").strip().lower()
 
     if backend == "mock":
-        return _ok("Мозг", "демо-режим, работает без интернета")
+        return _ok(
+            i18n.tr("doctor.brain.name"),
+            i18n.tr("doctor.brain.mock_ok"),
+        )
 
     if backend == "ollama":
         url = str(config.get("ollama_url") or "http://localhost:11434").rstrip("/")
@@ -194,9 +206,8 @@ def _check_brain(config: dict) -> tuple[bool, str, str]:
                 data = json.loads(resp.read().decode("utf-8", errors="replace"))
         except (OSError, ValueError) as exc:
             return _warn(
-                "Мозг (ollama)",
-                f"Ollama не отвечает ({exc.__class__.__name__}). Запусти Ollama "
-                "или включи демо: python start.py brain → 1",
+                i18n.tr("doctor.brain.ollama"),
+                i18n.tr("doctor.brain.ollama.down", error=exc.__class__.__name__),
             )
         models = [
             str(item.get("name"))
@@ -205,32 +216,34 @@ def _check_brain(config: dict) -> tuple[bool, str, str]:
         ]
         if model and not any(name == model or name.startswith(model + ":") for name in models):
             return _warn(
-                "Мозг (ollama)",
-                f"модель «{model}» не найдена. Установи: ollama pull {model} "
-                "или выбери другую: python start.py brain",
+                i18n.tr("doctor.brain.ollama"),
+                i18n.tr("doctor.brain.ollama.no_model", model=model),
             )
-        return _ok("Мозг (ollama)", "Ollama отвечает" + (f", модель «{model}» найдена" if model else ""))
+        note = (
+            i18n.tr("doctor.brain.ollama.ok_model", model=model)
+            if model
+            else i18n.tr("doctor.brain.ollama.ok")
+        )
+        return _ok(i18n.tr("doctor.brain.ollama"), note)
 
     if backend == "cloud":
         key = str(config.get("cloud_api_key") or "")
         model = str(config.get("cloud_model") or "")
         if not key:
             return _warn(
-                "Мозг (cloud)",
-                "нет ключа API. Заполни cloud_api_key в config.json (ключ даёт "
-                "взрослый) или включи демо: python start.py brain → 1",
+                i18n.tr("doctor.brain.cloud"),
+                i18n.tr("doctor.brain.cloud.no_key"),
             )
         if not model:
             return _warn(
-                "Мозг (cloud)",
-                "не выбрана модель: заполни cloud_model в config.json "
-                "или python start.py brain",
+                i18n.tr("doctor.brain.cloud"),
+                i18n.tr("doctor.brain.cloud.no_model"),
             )
         base = str(config.get("cloud_base_url") or "").strip().rstrip("/")
         if not base:
             return _warn(
-                "Мозг (cloud)",
-                "ключ и модель есть, но не заполнен cloud_base_url в config.json",
+                i18n.tr("doctor.brain.cloud"),
+                i18n.tr("doctor.brain.cloud.no_base"),
             )
         # Быстрая проба сети: GET базового URL без ключа (ключ не отправляем
         # и никогда не печатаем). Недоступность — предупреждение, не fail.
@@ -244,30 +257,36 @@ def _check_brain(config: dict) -> tuple[bool, str, str]:
             # Сервер ответил (например, 403 без ключа) — значит сеть и адрес
             # живые; для диагностики этого достаточно, ключ не отправляем.
             return _ok(
-                "Мозг (cloud)",
-                f"ключ и модель указаны ({model}), сервер отвечает (HTTP {exc.code})",
+                i18n.tr("doctor.brain.cloud"),
+                i18n.tr(
+                    "doctor.brain.cloud.http",
+                    model=model,
+                    code=exc.code,
+                ),
             )
         except (OSError, ValueError) as exc:
             return _warn(
-                "Мозг (cloud)",
-                f"сервер облака не отвечает ({exc.__class__.__name__}). Проверь "
-                "интернет или включи демо: python start.py brain → 1",
+                i18n.tr("doctor.brain.cloud"),
+                i18n.tr("doctor.brain.cloud.down", error=exc.__class__.__name__),
             )
         return _ok(
-            "Мозг (cloud)",
-            f"ключ и модель указаны ({model}), сервер облака отвечает",
+            i18n.tr("doctor.brain.cloud"),
+            i18n.tr("doctor.brain.cloud.ok", model=model),
         )
 
-    return _warn("Мозг", f"в настройках мозга записано что-то незнакомое («{backend}») — пока включу учебный режим")
+    return _warn(
+        i18n.tr("doctor.brain.name"),
+        i18n.tr("doctor.brain.unknown", backend=backend),
+    )
 
 
 def _check_teddy_home(root: Path) -> tuple[bool, str, str]:
     home = root / "teddy_home"
     if not home.exists():
-        return _ok("teddy_home", "появится во время квестов")
+        return _ok("teddy_home", i18n.tr("doctor.home.ok_missing"))
     if not home.is_dir():
-        return _fail("teddy_home", "это не папка! Переименуй файл teddy_home")
-    return _ok("teddy_home", "папка квестов на месте")
+        return _fail("teddy_home", i18n.tr("doctor.home.not_dir"))
+    return _ok("teddy_home", i18n.tr("doctor.home.ok"))
 
 
 def _apply_fixes(root: Path) -> int:
@@ -291,9 +310,15 @@ def _apply_fixes(root: Path) -> int:
         try:
             backup = path.with_suffix(".json.bak")
             path.replace(backup)
-            print(f"FIXED — {name}.json уехал в {backup.name}, создам заново")
+            print(
+                i18n.tr(
+                    "doctor.fix.backed_up",
+                    name=name,
+                    backup=backup.name,
+                )
+            )
         except OSError as exc:
-            print(f"Ой: не получилось забэкапить {name}.json ({exc})")
+            print(i18n.tr("doctor.fix.backup_error", name=name, error=exc))
             continue  # файл не тронут — не пересоздаём его без бэкапа
         fixed.append(name)
 
@@ -314,14 +339,14 @@ def _recreate_defaults(root: Path, names: list[str]) -> None:
             State(root / "state.json").save()
         if "memory" in names:
             Memory(root / "memory.json").save()
-        print("FIXED — файлы пересозданы с настройками по умолчанию")
+        print(i18n.tr("doctor.fix.recreated"))
     except OSError as exc:
-        print(f"Ой: не получилось пересоздать файлы ({exc})")
+        print(i18n.tr("doctor.fix.recreate_error", error=exc))
 
 
 def run_doctor(root: Path, fix: bool = False) -> int:
     """Прогнать все проверки и вернуть exit-код (0 — всё готово к игре)."""
-    print("Диагностика TEDDY")
+    print(i18n.tr("doctor.title"))
     print("------------------")
 
     results: list[tuple[bool, str, str]] = []
@@ -333,19 +358,23 @@ def run_doctor(root: Path, fix: bool = False) -> int:
         ok, name, note = result
         if not ok:
             total_fail += 1
-        if note.startswith("ВНИМАНИЕ"):
+        warning_prefix = i18n.tr("doctor.warning_prefix")
+        if note.startswith(warning_prefix) or note.startswith("ВНИМАНИЕ"):
             total_warn += 1
         results.append(result)
-        print(("✓ готово" if ok else "✗ проблема") + " — " + name + (f" ({note})" if note else ""))
+        status = (
+            i18n.tr("doctor.status.ok") if ok else i18n.tr("doctor.status.fail")
+        )
+        print(status + " — " + name + (f" ({note})" if note else ""))
 
     config = load_config(root)
 
     add(_check_python())
     add(_check_terminal())
     add(_check_encoding())
-    add(_check_json(root / "config.json", "Конфиг"))
-    add(_check_json(root / "state.json", "Состояние"))
-    add(_check_json(root / "memory.json", "Память"))
+    add(_check_json(root / "config.json", i18n.tr("doctor.file.config")))
+    add(_check_json(root / "state.json", i18n.tr("doctor.file.state")))
+    add(_check_json(root / "memory.json", i18n.tr("doctor.file.memory")))
     add(_check_write(root))
     add(_check_assets(config))
     add(_check_brain(config))
@@ -356,15 +385,11 @@ def run_doctor(root: Path, fix: bool = False) -> int:
 
     print("------------------")
     if total_fail == 0:
-        verdict = "всё готово к игре!"
+        verdict = i18n.tr("doctor.verdict_ok")
         if total_warn:
-            verdict += " (есть замечания, но они не мешают)"
-        print("Итог: " + verdict)
+            verdict += i18n.tr("doctor.verdict_warn")
+        print(i18n.tr("doctor.summary_ok") + verdict)
         return 0
 
-    print(
-        f"Итог: нашёл {total_fail} проблем(ы). Сначала попробуй: "
-        "python start.py doctor --fix — он починит файлы сам. "
-        "Если не помогло — покажи взрослому этот текст целиком."
-    )
+    print(i18n.tr("doctor.summary_fail", count=total_fail))
     return 1
