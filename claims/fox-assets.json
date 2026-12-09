@@ -4,11 +4,11 @@
   "pc_id": "main-pc",
   "branch": "agent/main-pc/fox-assets-fox-pet",
   "started_at": "2026-12-09T16:30:08Z",
-  "heartbeat_at": "2026-12-09T18:30:13Z",
+  "heartbeat_at": "2026-12-09T18:32:57Z",
   "ttl_seconds": 1800,
-  "head": "5f15c5f2de1c507cfe6c56c8550c557effecc5e6",
+  "head": "f90c15f549df8be5c40257e3cf2c9a7b2f0cca23",
   "head_branch": "agent/main-pc/fox-assets-fox-pet",
-  "progress": "play_cel: фикс переползания курсора",
+  "progress": "play_cel: цикл крутится на месте",
   "prev_owners": [],
   "note": ""
 }
