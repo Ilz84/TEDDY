@@ -4,11 +4,11 @@
   "pc_id": "main-pc",
   "branch": "agent/main-pc/fox-assets-fox-pet",
   "started_at": "2026-12-09T16:30:08Z",
-  "heartbeat_at": "2026-12-09T17:41:25Z",
+  "heartbeat_at": "2026-12-09T18:08:56Z",
   "ttl_seconds": 1800,
-  "head": "fa558de70bc543f307f01ec771114e8a1a2f2b5e",
+  "head": "ae41c827fefc4d12998d41cca1440089de5b988e",
   "head_branch": "agent/main-pc/fox-assets-fox-pet",
-  "progress": "G0 APPROVE, meta+palette+18 cel-ассетов лисы готовы, validate_cel OK, selftest 25/25, 280 тестов OK, ветка запушена (fa558de)",
+  "progress": "REJECT G1 гибрид → пересмотр G0: APPROVE B «Лиса-молния», 18 ассетов перегенерированы, validate/selftest/тесты OK",
   "prev_owners": [],
   "note": ""
 }
