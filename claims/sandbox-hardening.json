@@ -1,0 +1,14 @@
+{
+  "task_id": "sandbox-hardening",
+  "owner": "ilz84",
+  "pc_id": "ilz84",
+  "branch": "agent/ilz84/sandbox-hardening",
+  "started_at": "2026-12-09T10:34:07Z",
+  "heartbeat_at": "2026-12-09T10:34:07Z",
+  "ttl_seconds": 1800,
+  "head": null,
+  "head_branch": null,
+  "progress": "",
+  "prev_owners": [],
+  "note": ""
+}
