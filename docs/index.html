@@ -9,6 +9,13 @@
 <link rel="alternate" hreflang="en" href="index.en.html">
 <link rel="alternate" hreflang="x-default" href="index.html">
 <style>
+@font-face {
+  font-family: "TEDDY Pet Mono";
+  src: url("teddy-pet-mono.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: block;
+}
 :root {
   /* Палитра лендинга на основе assets/pets/bear/palette.json */
   --bg: #0f0c09;          /* тёмный тёплый фон терминала */
@@ -27,7 +34,7 @@
   /* Для ASCII-арта отдельный стек: глифы ◉ ω ▔▓▒▂ есть не во всех моно-шрифтах,
      а fallback-подстановка даёт глиф другой ширины и колонки «едут». Здесь —
      только шрифты с гарантированным покрытием блок-глифов. */
-  --pet-mono: "Cascadia Mono", Consolas, "JetBrains Mono", "Fira Mono", Menlo, "DejaVu Sans Mono", "Courier New", monospace;
+  --pet-mono: "TEDDY Pet Mono", "Cascadia Mono", Consolas, "JetBrains Mono", "Fira Mono", Menlo, "DejaVu Sans Mono", "Courier New", monospace;
 }
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
@@ -180,15 +187,16 @@ h1 { font-size: clamp(1.7rem, 4.6vw, 2.7rem); margin: 0 0 16px; }
   font-size: 15px;
   line-height: 1.25;
   color: var(--fur);
-  /* фиксированный «холст» под кадр: ширина = макс. ширина строки кадра (11 символов),
-     высота = макс. высота кадра (7 строк × 1.25). Замер по STAGES в этом файле. */
+  /* Холст под кадр: 11 колонок × 7 строк. Для арта подключён встроенный
+     моноширинный subset (teddy-pet-mono.woff2): у всех глифов одинаковая
+     ширина, поэтому колонки не «едут» и не появляются полосы прокрутки. */
   width: 11ch;
   max-width: 100%;
   height: 8.75em;
-  /* каждый кадр целиком центрируется в одном и том же холсте:
-     смена стадии не двигает питомца ни по X, ни по Y */
-  display: grid;
-  place-items: center;
+  /* Кадры растут вверх от нижнего края: лапы остаются на месте. */
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
   /* символы внутри кадра — неделимая сетка от левого края блока кадра */
   text-align: left;
   white-space: pre;
@@ -196,7 +204,7 @@ h1 { font-size: clamp(1.7rem, 4.6vw, 2.7rem); margin: 0 0 16px; }
   font-variant-ligatures: none;
   font-feature-settings: normal;
   font-synthesis: none;
-  overflow-x: auto;       /* узкий экран: скролл вместо переноса, без обрезки */
+  overflow: hidden;      /* холст ровно 11×7: без горизонтального скролла */
 }
 .pet-stage {
   font-size: 0.8rem; color: var(--cyan);
