@@ -195,6 +195,12 @@ python teddy_home\hello.py      # Windows
 принудительно: `TEDDY_ASCII=0` / `TEDDY_ASCII=1`
 (на Windows — `set TEDDY_ASCII=0`).
 
+Если нужен спокойный режим, запустите `python start.py --plain`: без цвета,
+без анимации и с простыми символами. То же можно включить насовсем блоком
+`"display": {"color": "mono", "animation": "off", "glyphs": "ascii"}` в
+`config.json` (значение `auto` возвращает как было). Подробнее —
+[docs/teacher-guide.md](docs/teacher-guide.md).
+
 Питомец умеет показывать мимику: попроси в чате «улыбнись», «подмигни дважды
 правым глазом», «помаши ушками» или «моргни». С настоящим мозгом (Ollama или
 облако) это работает через tool-вызов `teddy_set_expression` — ребёнок видит,
@@ -205,6 +211,7 @@ python teddy_home\hello.py      # Windows
 
 - **Методичка:** [docs/teacher-guide.md](docs/teacher-guide.md) — 9 занятий по 45 минут, без прав администратора, с планом на четверть и FAQ для родителей.
 - **Чек-лист для школы:** [docs/school-checklist.md](docs/school-checklist.md) — что проверить перед уроком.
+- **Доступность:** [docs/teacher-guide.md](docs/teacher-guide.md) — крупный шрифт, контраст, режим без анимации и слабые ПК.
 - **Статистика класса:** соберите `progress.json` учеников в папку и запустите `python start.py report папка` — оффлайн-таблица уровней и подсказок, без имён и сети.
 - **Приватность:** [PRIVACY.md](PRIVACY.md) — проект не собирает данные.
 - **Лицензии:** код — [MIT](LICENSE), контент — CC BY-SA 4.0.

@@ -29,7 +29,12 @@ from teddy.brain import (  # noqa: E402
     make_brain,
 )
 from teddy.checks import run_check  # noqa: E402
-from teddy.config import DEFAULT_CONFIG, build_system_prompt, load_config  # noqa: E402
+from teddy.config import (  # noqa: E402
+    DEFAULT_CONFIG,
+    build_system_prompt,
+    load_config,
+    normalize_display,
+)
 from teddy.loop import Agent  # noqa: E402
 from teddy.memory import Memory  # noqa: E402
 from teddy.state import BADGES, SCHEMA_VERSION, State  # noqa: E402
@@ -109,8 +114,12 @@ HELP_TEXT = """TEDDY — твой ИИ-питомец.
   python start.py report [папка]  статистика класса для учителя (файл в teddy_home/)
   python start.py doctor      проверить, что всё готово к игре
   python start.py --no-anim   без анимации (или TEDDY_ASCII=0)
+  python start.py --plain   без цвета и анимации, простые символы
   python start.py help        эта справка
   python start.py --selftest  самопроверка проекта
+
+То же самое можно включить навсегда в config.json:
+  "display": {"color": "mono", "animation": "off", "glyphs": "ascii"}
 
 Если что-то не работает: python start.py doctor (чинит файлы: doctor --fix).
 
@@ -193,7 +202,9 @@ def _ensure_pet_identity(root: Path, config: dict) -> dict:
         changed = True
 
     if not str(config.get("pet_kind") or "").strip():
-        print("Кого вырастим? 1 — мишка (готов), 2 — кот (скоро), 3 — лиса (скоро)")
+        print(ui.wrap_text(
+            "Кого вырастим? 1 — мишка (готов), 2 — кот (скоро), 3 — лиса (скоро)"
+        ))
         try:
             choice = ui.ask("Выбери 1/2/3 [1]: ").strip() or "1"
         except (EOFError, KeyboardInterrupt):
@@ -457,7 +468,12 @@ def cmd_chat(root: Path, config: dict, memory: Memory, state: State) -> int:
 
     ui.banner()
     pet.play("idle", cycles=1, delay=0.1)
-    ui.say(f"Привет! Я {pet_name}, твой питомец. Напиши мне «привет» — я отвечу!", pet_name)
+    # say/info сами переносят по ширине с учётом префикса — не оборачиваем дважды.
+    ui.say(
+        f"Привет! Я {pet_name}, твой питомец. "
+        "Напиши мне «привет» — я отвечу!",
+        pet_name,
+    )
     ui.info(
         "Я живу на уровне " + str(state.get("level", 0))
         + ". Подсказка: " + _hint(state.get("level", 0))
@@ -545,15 +561,15 @@ def cmd_status(config: dict, state: State) -> int:
     badges = state.get("badges", [])
     pet = _make_pet(config, state)
 
-    print("Питомец: " + pet.label())
-    print("Уровень: " + str(level))
+    print(ui.wrap_text("Питомец: " + pet.label()))
+    print(ui.wrap_text("Уровень: " + str(level)))
     if badges:
-        print("Бейджи: " + ", ".join("«" + str(item) + "»" for item in badges))
+        print(ui.wrap_text("Бейджи: " + ", ".join("«" + str(item) + "»" for item in badges)))
     else:
-        print("Бейджи: пока нет")
+        print(ui.wrap_text("Бейджи: пока нет"))
 
     if state.get("talked"):
-        print("Твой питомец уже слышал твой голос.")
+        print(ui.wrap_text("Твой питомец уже слышал твой голос."))
 
     pet.show("idle")
     ui.info("Подсказка: " + _hint(level))
@@ -769,7 +785,7 @@ def cmd_report(
 
 
 def cmd_help() -> int:
-    print(HELP_TEXT)
+    print(ui.wrap_text(HELP_TEXT))
     return 0
 
 
@@ -1395,6 +1411,40 @@ def _selftest() -> int:
 # --- Точка входа -------------------------------------------------------
 
 
+def _apply_display(config: dict, argv: list[str]) -> list[str]:
+    """Применить настройки вывода: --plain → env → config.json.
+
+    Возвращает argv без всех ``--plain``. Значения из окружения сильнее
+    config.json, а ``--plain`` сильнее окружения.
+    """
+    args = [item for item in argv if item != "--plain"]
+    plain = len(args) != len(argv)
+
+    display = normalize_display(
+        config.get("display") if isinstance(config, dict) else None
+    )
+
+    if plain:
+        os.environ["TEDDY_COLOR"] = "mono"
+        os.environ["TEDDY_ASCII"] = "0"
+        os.environ["TEDDY_FALLBACK"] = "1"
+        return args
+
+    # Настройка из файла не сильнее NO_COLOR: иначе явный --plain/NO_COLOR
+    # обходился бы конфигом (порядок: --plain → env → NO_COLOR → config).
+    if (
+        "TEDDY_COLOR" not in os.environ
+        and display["color"] != "auto"
+        and "NO_COLOR" not in os.environ
+    ):
+        os.environ["TEDDY_COLOR"] = display["color"]
+    if "TEDDY_ASCII" not in os.environ and display["animation"] == "off":
+        os.environ["TEDDY_ASCII"] = "0"
+    if "TEDDY_FALLBACK" not in os.environ and display["glyphs"] == "ascii":
+        os.environ["TEDDY_FALLBACK"] = "1"
+    return args
+
+
 def main(argv: list[str]) -> int:
     # В старых консолях Windows (cp1251/cp866) галочки ✓/✗ не кодируются:
     # вместо падения вывода заменяем непечатаемое на «?».
@@ -1418,6 +1468,8 @@ def main(argv: list[str]) -> int:
     config = data["config"]
     memory = data["memory"]
     state = data["state"]
+
+    args = _apply_display(config, args)
 
     command = args[1].strip().lower() if len(args) > 1 else ""
     assume_yes = "--yes" in args or "-y" in args

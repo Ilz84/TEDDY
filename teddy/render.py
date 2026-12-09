@@ -284,7 +284,9 @@ def _sgr(spec: dict[str, Any] | None, tier: str, bg: bool = False) -> str:
 def detect_tier(stream: TextIO | None = None) -> str:
     """Определить тир терминала по переменным окружения и tty.
 
-    Переопределение для отладки/превью: ``TEDDY_COLOR=mono|16|256|truecolor``.
+    Переопределение для отладки/превью: ``TEDDY_COLOR=mono|16|256|truecolor``;
+    ``plain|none|off`` — синонимы ``mono``. Если ``TEDDY_COLOR`` не задан,
+    наличие ``NO_COLOR`` даёт ``mono``.
     """
     override = (os.environ.get("TEDDY_COLOR") or "").strip().lower()
     if override:
@@ -294,10 +296,15 @@ def detect_tier(stream: TextIO | None = None) -> str:
             "true": "truecolor",
             "none": "mono",
             "plain": "mono",
+            "off": "mono",
         }
         override = aliases.get(override, override)
         if override in {"truecolor", "256", "16", "mono"}:
             return override
+
+    # NO_COLOR отключает цвет, если явного TEDDY_COLOR не было.
+    if "NO_COLOR" in os.environ:
+        return "mono"
 
     out = stream if stream is not None else sys.stdout
     try:
