@@ -238,5 +238,6 @@ python start.py brain
 - Как цитировать: [CITATION.cff](CITATION.cff).
 - Приватность: [PRIVACY.md](PRIVACY.md).
 - Как помочь проекту: [CONTRIBUTING.md](CONTRIBUTING.md).
+- Разработка с ИИ-агентами: [AGENTS.md](AGENTS.md) и [AGENT_TEAM_PROMPT.md](AGENT_TEAM_PROMPT.md) (координация, ветки, реестр задач).
 - Планы развития: [ROADMAP.md](ROADMAP.md).
 - Правила общения: [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).

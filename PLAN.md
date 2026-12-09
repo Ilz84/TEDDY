@@ -439,8 +439,10 @@ teddy/
 ## 17. Заметки для агента (передача работ, 2026-12-08)
 
 Репо передаётся другому агенту. Ниже — всё, что нужно для продолжения.
-SSOT по состоянию: `.slim/deepwork/pet-ascii-evolution/progress.md` (deepwork-каркас),
-арт-решения: `design/gate-log.md`. Этот раздел — дополнение к ним.
+**Главный документ для агентов — `AGENT_TEAM_PROMPT.md`** (обязателен к
+прочтению; точка входа — корневой `AGENTS.md`). SSOT по координации:
+`claims/README.md` + `tools/claim.py`; арт-решения: `design/gate-log.md`.
+Этот раздел — дополнение к ним.
 
 ### Как работать (проверенные правила этого репо)
 
@@ -458,15 +460,21 @@ SSOT по состоянию: `.slim/deepwork/pet-ascii-evolution/progress.md` (
    PROPOSAL + показ в терминале пользователя + APPROVE/REJECT/HOLD
    (`design/review-workflow.md` §4), решения записывать в `design/gate-log.md`.
    Ассеты мишки ЗАМОРОЖЕНЫ (G0–G5 закрыты, 2026-12-08). Новые питомцы
-   (кот/лиса) пойдут по тем же гейтам G1–G5 с нуля.
+   (кот/лиса) пойдут по тем же гейтам G0–G6 с нуля.
 5. **Порядок пассов** (deepwork): лейны пантеона (@fixer/@designer) с
    непересекающимися скоупами, интеграция и коммиты — оркестратору;
    oracle-гейт в конце каждого пасса (attempt ≤3), фикс-коммит по блокерам,
    re-review только по изменённым рискам. Валидация пасса:
-   `uv run --python 3.11 python start.py --selftest` (18/18 PASS).
+   `uv run --python 3.11 python start.py --selftest` (24/24 PASS).
 6. **GitHub API без gh**: токен через `git credential fill` (файл+cmd, см. п.2);
    JSON — только через файл UTF8 **no BOM**; upload_url с шаблоном `{?name,label}`
    не парсить — писать полный URL. Репо ПРИВАТНЫЙ: анонимный download → 404.
+7. **Параллельная работа (несколько ПК/агентов)**: ветки `agent/<pc-id>/…`;
+   реестр задач `tools/claim.py` (ветка `claims`, push-CAS): `claim` (код `2` =
+   занято), `heartbeat --progress` + push ветки, `takeover` для зависших,
+   `reap` вручную. Локальный хук `.githooks/pre-push` включается
+   `git config core.hooksPath .githooks`. Детали — `AGENT_TEAM_PROMPT.md` §6–§6.7
+   и `claims/README.md`.
 
 ### Незакрытые известные проблемы (в порядке вреда)
 
@@ -479,9 +487,10 @@ SSOT по состоянию: `.slim/deepwork/pet-ascii-evolution/progress.md` (
 2. **preview.py дефолт tier=mono** — ИСПРАВЛЕНО в этапе 6.3: авто-тир
    `truecolor → 256 → 16 → mono` по `COLORTERM`/`TERM`/tty, явные флаги
    главнее. Для арт-показов по-прежнему можно указать `--truecolor`.
-3. **CI не подтверждён глазами**: вкладка Actions после пушей ci.yml не
-   проверена (нет gh). Добавлены шаги unittest (этап 6.3); статус прогонов
-   нужно проверить при появлении доступа к API/вкладке Actions.
+3. **CI** — ПРОВЕРЕНО через GitHub API (2026-12-09): Windows-джоба `start.bat`
+   падала на негативном тесте (`echo` не сбрасывал `ERRORLEVEL`) — исправлено
+   (`exit /b 0`); все джобы зелёные. GitHub branch protection на приватном репо
+   без платного плана недоступен — заменён локальным хуком `.githooks/pre-push`.
 4. **doctor** — ИСПРАВЛЕНО в этапе 6.3: проверки UTF-8, прав записи,
    cloud-сети; ассеты через SSOT `assets.STAGES/STATES` + `pet_dir`
    (legacy `assets/<kind>` поддержан). Этап 6.5: `--fix` итерирует по копии
