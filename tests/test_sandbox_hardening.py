@@ -137,6 +137,73 @@ class RegularFileTest(SandboxHardeningBase):
         self.assertIn("real.txt", result)
 
 
+class ListSymlinksTest(SandboxHardeningBase):
+    """list_files: symlink наружу скрыт, внутренний и обычный файл видны."""
+
+    def _make_symlink(self, link: Path, target: Path) -> None:
+        try:
+            link.symlink_to(target)
+        except (OSError, NotImplementedError) as exc:  # pragma: no cover
+            self.skipTest(f"{SKIP_SYMLINKS}: {exc}")
+
+    def test_symlink_outside_root_is_hidden(self) -> None:
+        (self.outside / "secret.txt").write_text("ВНЕШНИЙ", encoding="utf-8")
+        (self.outside / "secret_dir").mkdir()
+        self._make_symlink(
+            self.root / "outside-file.txt", self.outside / "secret.txt"
+        )
+        self._make_symlink(
+            self.root / "outside-dir", self.outside / "secret_dir"
+        )
+        (self.root / "note.txt").write_text("рядом", encoding="utf-8")
+
+        result = self.toolbox.list_files(".")
+        self.assertNotIn("outside-file.txt", result)
+        self.assertNotIn("outside-dir", result)
+        self.assertIn("note.txt", result)
+
+    def test_symlink_inside_root_is_visible(self) -> None:
+        inner = self.root / "inner.txt"
+        inner.write_text("внутри проекта", encoding="utf-8")
+        self._make_symlink(self.root / "link.txt", inner)
+
+        result = self.toolbox.list_files(".")
+        self.assertIn("link.txt", result)
+        self.assertIn("inner.txt", result)
+        self.assertNotIn("Папка пуста.", result)
+
+    def test_broken_symlink_is_handled(self) -> None:
+        # Битая цель снаружи не раскрывает имя; внутренняя битая ссылка видна.
+        self._make_symlink(
+            self.root / "outside-broken.txt", self.outside / "нет-такого.txt"
+        )
+        self._make_symlink(self.root / "inside-broken.txt", self.root / "nope.txt")
+        (self.root / "note.txt").write_text("рядом", encoding="utf-8")
+
+        result = self.toolbox.list_files(".")
+        self.assertNotIn("outside-broken.txt", result)
+        self.assertIn("inside-broken.txt", result)
+        self.assertIn("note.txt", result)
+
+    def test_limit_and_suffix_count_visible_entries(self) -> None:
+        # 250 обычных файлов + 3 внешние ссылки: лимит и «и ещё N.» — по видимым.
+        many = self.root / "many"
+        many.mkdir()
+        for index in range(250):
+            (many / f"v{index:03d}.txt").write_text("x", encoding="utf-8")
+        (self.outside / "secret.txt").write_text("s", encoding="utf-8")
+        for index in range(3):
+            self._make_symlink(
+                many / f"hidden{index}.txt", self.outside / "secret.txt"
+            )
+
+        lines = self.toolbox.list_files("many").splitlines()
+        self.assertEqual(len(lines), 201)
+        self.assertEqual(lines[-1], "… и ещё 50.")
+        self.assertIn("v000.txt", lines)
+        self.assertNotIn("hidden0.txt", lines)
+
+
 @unittest.skipUnless(hasattr(os, "link"), SKIP_LINKS)
 class HardlinkTest(SandboxHardeningBase):
     def _make_hardlink(self, marker: str = "ВНЕШНИЙ_СЕКРЕТ") -> Path:
