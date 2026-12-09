@@ -1,0 +1,14 @@
+{
+  "task_id": "sandbox-residual",
+  "owner": "ilz84",
+  "pc_id": "ilz84",
+  "branch": "agent/ilz84/sandbox-residual",
+  "started_at": "2026-12-09T13:08:38Z",
+  "heartbeat_at": "2026-12-09T13:08:38Z",
+  "ttl_seconds": 1800,
+  "head": null,
+  "head_branch": null,
+  "progress": "",
+  "prev_owners": [],
+  "note": ""
+}
