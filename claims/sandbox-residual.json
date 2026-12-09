@@ -4,11 +4,11 @@
   "pc_id": "ilz84",
   "branch": "agent/ilz84/sandbox-residual",
   "started_at": "2026-12-09T13:08:38Z",
-  "heartbeat_at": "2026-12-09T13:28:06Z",
+  "heartbeat_at": "2026-12-09T13:28:41Z",
   "ttl_seconds": 1800,
-  "head": null,
-  "head_branch": null,
-  "progress": "L1-L3 готовы, L4-доки написаны, врата зелёные; ждём ревью oracle",
+  "head": "d840f4f566cad171cd32fbf0eb232a389e637507",
+  "head_branch": "agent/ilz84/sandbox-residual",
+  "progress": "L1-L4 готовы, врата 278/25 зелёные, ветка запушена d840f4f; ждём ревью oracle",
   "prev_owners": [],
   "note": ""
 }
