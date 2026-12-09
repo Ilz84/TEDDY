@@ -4,11 +4,11 @@
   "pc_id": "main-pc",
   "branch": "agent/main-pc/fox-assets-fox-pet",
   "started_at": "2026-12-09T16:30:08Z",
-  "heartbeat_at": "2026-12-09T18:32:57Z",
+  "heartbeat_at": "2026-12-09T18:43:55Z",
   "ttl_seconds": 1800,
-  "head": "f90c15f549df8be5c40257e3cf2c9a7b2f0cca23",
+  "head": "b1770da75036a89abfed8e9c3f5bfa115ac8c7fb",
   "head_branch": "agent/main-pc/fox-assets-fox-pet",
-  "progress": "play_cel: цикл крутится на месте",
+  "progress": "APPROVE G5 fox: ассеты заморожены, лиса в PET_KINDS, все проверки зелёные",
   "prev_owners": [],
   "note": ""
 }
