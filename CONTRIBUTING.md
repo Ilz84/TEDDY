@@ -99,6 +99,22 @@ python design/tools/preview.py --check
 - Не коммить секреты, ключи, пароли, `config.json`, `memory.json`, `state.json`
   и личные данные детей.
 
+## Сайт документации
+
+Методичка и чек-лист собираются в статический сайт скриптом `tools/build_docs.py`
+из `docs/*.md` и лендингов в `docs/`. Готовый сайт кладётся в `_site/` — эта
+папка в git не коммитится.
+
+```
+python tools/build_docs.py          # собрать сайт в _site/
+python tools/build_docs.py --check  # проверить, что _site/ не устарел
+```
+
+Публикация — только вручную: вкладка **Actions** → workflow **«TEDDY Docs»** →
+**Run workflow**. При merge ничего не публикуется само. Чтобы сайт открылся,
+владелец один раз включает GitHub Pages: **Settings → Pages → Source:
+GitHub Actions**.
+
 ## Арт-ассеты заморожены
 
 Все ассеты питомца прошли арт-гейты G0–G6, решения записаны в
