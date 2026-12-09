@@ -378,8 +378,11 @@ teddy/
 - [ ] **CI и автотесты.** GitHub Actions: `py_compile`, `--selftest`, проверки уровней; шаблоны issue/PR; `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, публичный `ROADMAP.md`.
   DoD: зелёный CI на pull request; новый участник понимает, как помочь.
   *(Этап 6.6: добавлены `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, публичный
-  `ROADMAP.md`, шаблоны issue и PR. Зелёный CI на PR по-прежнему не проверен —
-  нет доступа к вкладке Actions/API.)*
+  `ROADMAP.md`, шаблоны issue и PR. 2026-12-09: workflow `TEDDY CI` покрывает
+  push в `master` и PR (Python 3.11/3.12 + Windows `start.bat`); прогон на
+  `master` проверен через GitHub API — все джобы зелёные (PLAN §17 п.3).
+  Осталось: подтверждать PR-прогон на агентских ветках и расширять покрытие
+  регрессиями; с Termux API недоступен.)*
 - [ ] **Промо-контент.** Статья на Habr, видео 60 секунд, 3 поста для ВК/Telegram, анонс конкурса «Вырасти своего Тедди».
   DoD: опубликовано, первые 100 звёзд GitHub.
 - [ ] **Методичка v1.1.** Обновить `docs/teacher-guide.md` по итогам детских тестов: частые ошибки, тайминг, ответы на вопросы родителей.
