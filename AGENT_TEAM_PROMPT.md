@@ -46,7 +46,7 @@
 
 **Технический ландшафт (проверено):**
 - Чистый **Python stdlib**, без сторонних зависимостей; минимум Python 3.10+, CI на 3.11/3.12.
-- **103 unittest-теста** (`tests/`) + **24 встроенных self-check** (`python start.py --selftest`).
+- **113 unittest-тестов** (`tests/`) + **24 встроенных self-check** (`python start.py --selftest`).
 - CLI без argparse — ручной диспетчер (`start.py`). Модули в `teddy/`: `brain.py`,
   `tools.py`, `loop.py`, `memory.py`, `state.py`, `checks.py`, `config.py`,
   `doctor.py`, `report.py`, `ui.py`, `ascii.py`, `assets.py`, `render.py`.
@@ -285,8 +285,10 @@ image-gen→`chafa`/`ascii-image-converter` только для **референ
 
 ### 5.3 Прочие векторы из бэклога (PLAN §16)
 
-- **Безопасность песочницы (P1):** fuzz-тесты + чек-лист ревью (17 негативных
-  тестов уже есть). Песочницу **нельзя ослаблять**.
+- **Безопасность песочницы (P1):** фазз-корпус `tests/test_sandbox_fuzz.py`
+  и чек-лист `docs/sandbox-review-checklist.md` добавлены 2026-12-09 (плюс 17
+  негативных тестов). Остаточные риски hardlink/TOCTOU/FIFO/лимитов известны
+  и не считаются закрытыми. Песочницу **нельзя ослаблять**.
 - **Доступность и слабое железо (P1):** крупный шрифт, контраст, навигация с
   клавиатуры, прохождение уровня 0 на 4 ГБ RAM без GPU.
 - **CI и автотесты:** workflow `TEDDY CI` покрывает push в `master` и

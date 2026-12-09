@@ -1,8 +1,8 @@
 """Инструменты Тедди и безопасная песочница.
 
 Все файловые операции разрешены только внутри папки проекта. Команды
-запускаются без shell, по белому списку и с таймаутом. Любая ошибка
-возвращается строкой по-русски, наружу исключения не выходят.
+запускаются без shell, по белому списку (subprocess и таймаута в песочнице
+нет; таймаут есть у проверок окружения). Ошибки — по-русски, без исключений.
 """
 
 from __future__ import annotations
@@ -207,7 +207,15 @@ class Toolbox:
         if not candidate.is_absolute():
             candidate = self.root / candidate
 
-        resolved = candidate.resolve()
+        try:
+            resolved = candidate.resolve()
+        except (OSError, RuntimeError, ValueError):
+            # NUL в имени, петля symlink, ELOOP: не показываем ребёнку
+            # английский текст ОС — только понятную русскую строку.
+            raise ValueError(
+                "Тедди не может открыть этот путь. "
+                "Проверь имя файла или папки."
+            ) from None
         try:
             resolved.relative_to(self.root)
         except ValueError:
