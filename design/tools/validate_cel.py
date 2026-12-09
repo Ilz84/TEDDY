@@ -30,7 +30,6 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_DIR = ROOT / "assets" / "pets" / "bear"
-PALETTE_PATH = DEFAULT_DIR / "palette.json"
 
 STAGES = {"baby", "teen", "cryptic"}
 STATES = {"idle", "think", "tool", "success", "error", "levelup"}
@@ -48,11 +47,12 @@ WHITELIST = set(
 )
 
 
-def load_palette() -> dict:
+def load_palette(kind: str = "bear") -> dict:
+    palette_path = ROOT / "assets" / "pets" / kind / "palette.json"
     try:
-        data = json.loads(PALETTE_PATH.read_text(encoding="utf-8"))
+        data = json.loads(palette_path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
-        raise SystemExit(f"palette.json недоступна ({PALETTE_PATH}): {exc}")
+        raise SystemExit(f"palette.json недоступна ({palette_path}): {exc}")
     tokens = data.get("tokens")
     if not isinstance(tokens, dict) or not tokens:
         raise SystemExit(f"palette.json: нет непустого словаря tokens")
@@ -66,7 +66,7 @@ def display_path(path: Path) -> str:
         return str(path)
 
 
-def check_file(path: Path, tokens: dict) -> tuple[list[str], list[str]]:
+def check_file(path: Path, tokens: dict, kind: str = "bear") -> tuple[list[str], list[str]]:
     """Вернуть (ошибки, предупреждения)."""
     errors: list[str] = []
     warnings: list[str] = []
@@ -83,8 +83,8 @@ def check_file(path: Path, tokens: dict) -> tuple[list[str], list[str]]:
         errors.append(f"{rel}: format={data.get('format')!r}, ожидается \"teddy-cel\"")
     if data.get("version") != 1:
         errors.append(f"{rel}: version={data.get('version')!r}, ожидается 1")
-    if data.get("pet") != "bear":
-        errors.append(f"{rel}: pet={data.get('pet')!r}, ожидается \"bear\"")
+    if data.get("pet") != kind:
+        errors.append(f"{rel}: pet={data.get('pet')!r}, ожидается \"{kind}\"")
     if data.get("stage") not in STAGES:
         errors.append(f"{rel}: stage={data.get('stage')!r} вне {sorted(STAGES)}")
     if data.get("state") not in STATES:
@@ -210,26 +210,35 @@ def render(path: Path, tokens: dict, tier: str) -> None:
 def main() -> int:
     ap = argparse.ArgumentParser(description="Валидатор teddy-cel v1")
     ap.add_argument("paths", nargs="*", type=Path,
-                    help="файлы .cel.json (по умолчанию все в assets/pets/bear)")
+                    help="файлы .cel.json или каталог питомца (по умолчанию bear)")
     ap.add_argument("--render", choices=["mono", "16", "256", "truecolor"],
                     help="после валидации показать превью ассетов")
     ap.add_argument("--stage", choices=sorted(STAGES), help="фильтр превью по стадии")
     args = ap.parse_args()
 
-    tokens = load_palette()
-
     if args.paths:
-        targets = sorted(p for p in args.paths if p.suffix == ".json")
+        base = args.paths[0]
+        kind = base.name if base.is_dir() else "bear"
+        tokens = load_palette(kind)
+        targets = []
+        for p in args.paths:
+            if p.is_dir():
+                targets.extend(sorted(p.rglob("*.cel.json")))
+            elif p.suffix == ".json":
+                targets.append(p)
+        targets = sorted(targets)
     else:
+        kind = "bear"
+        tokens = load_palette(kind)
         targets = sorted(DEFAULT_DIR.rglob("*.cel.json"))
     if not targets:
-        print(f"нет .cel.json в {DEFAULT_DIR}")
+        print(f"нет .cel.json в указанных путях")
         return 1
 
     total_errors: list[str] = []
     total_warnings: list[str] = []
     for path in targets:
-        errors, warnings = check_file(path, tokens)
+        errors, warnings = check_file(path, tokens, kind)
         total_errors.extend(errors)
         total_warnings.extend(warnings)
 

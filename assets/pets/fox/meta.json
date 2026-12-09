@@ -1,0 +1,154 @@
+{
+  "pet": "fox",
+  "format": "teddy-cel",
+  "version": 1,
+  "asset_root": "assets/pets/fox",
+  "file_pattern": "{stage}/{state}.cel.json",
+  "states": ["idle", "think", "tool", "success", "error", "levelup"],
+  "hybrid": {
+    "baby": "B",
+    "teen": "B",
+    "cryptic": "B",
+    "fx_spirit": "B",
+    "decision": "Арт-директор: G0 гибрид (A+C+fx B) отклонён на fox·G1 (REJECT, «особенно третий глаз»). Пересмотр G0 — APPROVE G0 B: «Лиса-молния», все стадии — B «Техно-неон». baby — визор-голова с ушками-антеннами, LED-глаза, носик-динамик; teen — корпус-панель с хвостом-излучателем и вшитой LED-молнией ╱╲; cryptic — «начала сниться»: правое антенн-ухо отломано, хвост рассыпается на помехи ░, LED гаснут по одному. Третьего глаза нет. Мерцание — через плотность символов (◉↔▪, ─↔╌), не через ANSI-цвет.",
+    "sources": {
+      "baby": "design/directions/fox/baby-static.txt, design/directions/fox/baby-idle.txt (направление B, адаптация под лису)",
+      "teen": "design/directions/fox/teen-static.txt, design/directions/fox/teen-idle.txt",
+      "cryptic": "design/directions/fox/cryptic-static.txt, design/directions/fox/cryptic-idle.txt"
+    }
+  },
+  "stages": [
+    {
+      "id": "baby",
+      "levels": [0, 2],
+      "direction": "B",
+      "silhouette": "визор-голова ┌▔▔┐ с ушками-антеннами ^, носик-динамик",
+      "eyes": "LED ◉ ◉, мигание = 1 кадр, тусклый режим ▪",
+      "grid_max_rows": 6
+    },
+    {
+      "id": "teen",
+      "levels": [3, 5],
+      "direction": "B",
+      "silhouette": "визор + корпус-панель ╔══╗ + хвост-излучатель со вшитой LED-молнией ╱╲ (ACCENT)",
+      "eyes": "LED ◉ ◉ + панель с индикатором",
+      "grid_max_rows": 8
+    },
+    {
+      "id": "cryptic",
+      "levels": [6, null],
+      "direction": "B",
+      "silhouette": "антенн-ухо отломано, хвост-излучатель рассыпается на помехи ░, молния сбоит ╱░╲",
+      "eyes": "LED гаснут по одному, никогда вместе; рот на 1 кадр показывает увиденное в данных",
+      "grid_max_rows": 10
+    }
+  ],
+  "fx": {
+    "comment": "Эффекты рисует движок (слой fx поверх body, asset-format.md §2). Характер — B «Техно-неон»: неоновая аура, резкие сигналы. Разряд-молния над головой baby при error — фирменный жест. Токены fx не входят в palette.json тела — движок держит их отдельно; cryptic-искра намеренно офф-палитровая (art-bible §5).",
+    "palette": {
+      "spark": {
+        "truecolor": "#67E8F9",
+        "x256": 81,
+        "ansi16": "96",
+        "note": "неоновая искра/аура — B AURA"
+      },
+      "garland": {
+        "truecolor": "#FDE047",
+        "x256": 226,
+        "ansi16": "93",
+        "note": "гирлянда-«чек», LED-жёлтый — B EYE"
+      },
+      "signal": {
+        "truecolor": "#F472B6",
+        "x256": 207,
+        "ansi16": "95",
+        "note": "сигнал/восклицание — B ACCENT"
+      }
+    },
+    "rules": {
+      "think": {
+        "chars": ["?", "╱"],
+        "token": "spark",
+        "motion": "? всплывает на 1 клетку за кадр, живёт 3 кадра; хвост ╱ отстаёт на 1 кадр (инерция эффектов)"
+      },
+      "tool": {
+        "chars": ["[=]", "✦"],
+        "token": "spark",
+        "motion": "[=] у корпуса; искра ✦ на случайной клетке рядом каждые 3-й кадр"
+      },
+      "success": {
+        "chars": ["✦", "✧"],
+        "token": "spark",
+        "check": { "char": "*", "token": "garland" },
+        "motion": "пара звёзд над головой; финал — 2 тихих кадра"
+      },
+      "error": {
+        "chars": ["?", "!", "░", "▒"],
+        "token": "signal",
+        "bolt": { "chars": ["╱╲"], "token": "garland", "note": "разряд-молния над головой — фирменный жест лисы" },
+        "motion": "? → !; джиттер ±1 клетка ×3 цикла по 90–110 мс; дизер ░ ▒ ровно на 1 кадр; максимум 2 шумовых символа (правило 12+)"
+      },
+      "levelup": {
+        "chars": ["\\", "✦", "/", "✧"],
+        "token": "spark",
+        "garland": ["✦", "▪", "✦"],
+        "garland_token": "garland",
+        "motion": "столб звёзд растёт снизу вверх, 120 мс × 6 кадров; финал — 2 тихих кадра; teen: LED-молния вспыхивает на всю панель"
+      },
+      "trail": {
+        "ramp": ["▓", "▒", "░", "·"],
+        "color_ramp_tokens": ["ACCENT", "AURA", "SHADOW"],
+        "life": 6,
+        "spawn_stride": { "default": 2, "baby": 1 },
+        "spawn_on": ["state_change", "levelup", "tool"],
+        "max_cells": 64,
+        "mode": "density на truecolor/256, dither на 16/mono",
+        "see": "design/trail-shadow-spec.md §1"
+      },
+      "shadow": {
+        "char": "░",
+        "token": "SHADOW",
+        "width": { "baby": 5, "teen": 7, "cryptic": 9 },
+        "dx": 1,
+        "breathing": {
+          "baby": "статична",
+          "teen": "±1 клетка ширины, период idle-цикла, в фазе с циклом заряд/разряд",
+          "cryptic": "±2 клетки + рябь ░ ░ ░, период 2.6 с, фаза сдвинута на 90°"
+        },
+        "see": "design/trail-shadow-spec.md §2"
+      }
+    },
+    "cryptic_anomaly": {
+      "rule": "на стадии cryptic случайная искра берёт токен ACCENT (#FDE047 LED-жёлтый) — офф-палитровая аномалия, единственное яркое пятно кадра",
+      "limit": "один тревожный элемент за раз (art-bible §8)"
+    }
+  },
+  "fallback": {
+    "mode": "ascii",
+    "engine_note": "Включается флагом ассета/настройки \"fallback\": \"ascii\"; движок выбирает набор по ширине шрифта (тестовый вывод █ vs ⌒). Таблица — полная, из asset-format.md §6.",
+    "map": {
+      "⌒": "~",
+      "˚": "o",
+      "˙": ".",
+      "¸": ",",
+      "✕": "x",
+      "∪": "U",
+      "⌄": "-",
+      "◉": "0",
+      "◡": "v",
+      "▪": ".",
+      "▫": ".",
+      "✦": "*",
+      "✧": "+",
+      "▟": "█",
+      "▙": "█",
+      "▛": "█",
+      "▜": "█",
+      "▔": "-",
+      "╌": "-",
+      "╦": "═",
+      "╩": "═"
+    }
+  },
+  "mono_rule": "В mono fg сбрасывается, bg не используется; силуэт обязан читаться блоками █▓▒░, рамками и контуром — тест validate_cel.py --render mono обязателен перед аппрувом."
+}

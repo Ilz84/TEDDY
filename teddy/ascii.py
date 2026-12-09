@@ -42,6 +42,7 @@ STAGE_NAMES = {
 
 PET_KINDS = {
     "bear": "мишка",
+    "fox": "лиса",
 }
 
 STATES = assets.STATES

@@ -194,7 +194,7 @@ python teddy_home\hello.py      # Windows
 ## The pet
 
 On the first run, Teddy asks for the pet's name and species. The bear is ready
-now; the cat and the fox will come later.
+now; the cat, the fox and the bird will come later.
 
 The pet grows together with the level:
 
