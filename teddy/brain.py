@@ -142,6 +142,102 @@ def _asks_about_expressions(lowered: str) -> bool:
     )
 
 
+_REMEMBER_WORD = "запомни"
+# Только повелительное «запомни». «запомнил», «запомнишь», «запомнит», «запомните»,
+# «запомнить», «запомним», «запомнится» — не команда (иначе ловится «что ты запомнил»).
+_REMEMBER_RE = re.compile(r"(?<![а-яё])запомни(?!л|ть|шь|т|м|те|ся)")
+_SEARCH_TRIGGERS = ("найди", "найти", "поищи", "поискать", "поиск", "отыщи")
+_WRITE_MARKERS = ("запиши", "записать", "сохрани", "в файл")
+_RECALL_MARKERS = (
+    "что ты помнишь",
+    "что помнишь",
+    "что ты запомнил",
+    "что запомнил",
+    "что ты обо мне знаешь",
+    "что ты знаешь обо мне",
+)
+
+
+def _remember_intent(text: str) -> dict | None:
+    """Распознать просьбу запомнить факт (уровень 10)."""
+    lowered = text.lower()
+    match = _REMEMBER_RE.search(lowered)
+    if match is None:
+        return None
+
+    key = "заметка"
+    if "меня зовут" in lowered:
+        key = "имя"
+        start = lowered.find("меня зовут") + len("меня зовут")
+    elif "моё имя" in lowered or "мое имя" in lowered:
+        key = "имя"
+        marker = "моё имя" if "моё имя" in lowered else "мое имя"
+        start = lowered.find(marker) + len(marker)
+    else:
+        start = match.start() + len(_REMEMBER_WORD)
+
+    value = text[start:].lstrip(" .,:;")
+    for lead in ("что ", "чтобы ", "как "):
+        if value.lower().startswith(lead):
+            value = value[len(lead):]
+    value = value.strip(" .,:;!?")
+    if not value:
+        return None
+    return {"key": key, "value": value}
+
+
+def _search_intent(text: str) -> dict | None:
+    """Распознать просьбу поискать в файлах (уровень 11)."""
+    lowered = text.lower()
+    trigger = next((item for item in _SEARCH_TRIGGERS if item in lowered), None)
+    if trigger is None:
+        return None
+
+    query = text[lowered.find(trigger) + len(trigger):].strip(" .,:;!?")
+    for lead in (
+        "слово ",
+        "слова ",
+        "фразу ",
+        "в моих файлах ",
+        "в файлах ",
+        "в файле ",
+        "по файлам ",
+        "по файлу ",
+    ):
+        if query.lower().startswith(lead):
+            query = query[len(lead):].strip(" .,:;!?")
+    if not query:
+        return None
+    return {"query": query}
+
+
+def _wants_write(lowered: str) -> bool:
+    """Просят ли записать результат в файл (уровень 12)."""
+    return any(marker in lowered for marker in _WRITE_MARKERS)
+
+
+def _target_file(text: str) -> str:
+    """Имя файла из фразы «… в файл <имя>» или путь по умолчанию."""
+    match = re.search(r"в файл\s+(.+)$", text, re.IGNORECASE)
+    if match:
+        candidate = match.group(1).strip().strip("\"'").rstrip(" .,:;!?")
+        if candidate:
+            return candidate
+    return "teddy_home/answer.txt"
+
+
+def _remembered_phrases(messages: list[dict]) -> list[str]:
+    """Найти в истории подтверждения «Запомнил: …» из инструмента памяти."""
+    phrases: list[str] = []
+    for message in messages:
+        if message.get("role") != "tool":
+            continue
+        content = str(message.get("content") or "")
+        if content.startswith("Запомнил:"):
+            phrases.append(content)
+    return phrases
+
+
 class MockBrain(Brain):
     """Детерминированный оффлайн-мозг без сети."""
 
@@ -176,6 +272,46 @@ class MockBrain(Brain):
                 break
 
         if last.get("role") != "tool" and tools:
+            if any(marker in user_text.lower() for marker in _RECALL_MARKERS):
+                remembered = _remembered_phrases(messages)
+                if remembered:
+                    listed = "; ".join(
+                        phrase[len("Запомнил:"):].strip() for phrase in remembered
+                    )
+                    return {"text": "Я помню: " + listed, "tool_calls": []}
+                return {
+                    "text": "Я пока ничего не запомнил. Скажи: «запомни, что …».",
+                    "tool_calls": [],
+                }
+
+            remember = _remember_intent(user_text)
+            if remember is not None:
+                return {
+                    "text": "",
+                    "tool_calls": [
+                        {"name": "remember_fact", "arguments": remember}
+                    ],
+                }
+
+            # Пример важнее поиска: «найди 2+2» — это счёт, а не поиск по файлам.
+            # Но мимика («помаши ушками 2 раза») остаётся в приоритете.
+            if tools and expressions and _expression_intent(user_text) is None:
+                return {
+                    "text": "",
+                    "tool_calls": [
+                        {"name": "calculator", "arguments": {"expr": expressions[0]}}
+                    ],
+                }
+
+            search = _search_intent(user_text)
+            if search is not None:
+                return {
+                    "text": "",
+                    "tool_calls": [
+                        {"name": "search_files", "arguments": search}
+                    ],
+                }
+
             intent = _expression_intent(user_text)
             if intent is not None:
                 return {
@@ -199,6 +335,12 @@ class MockBrain(Brain):
                 for message in messages[last_user_index + 1 :]
                 if message.get("role") == "tool"
             ]
+            lowered = user_text.lower()
+            wrote = any(result.startswith("Записал") for result in tool_results)
+
+            # Ошибка инструмента — честно сообщаем и не повторяем бессмысленно.
+            if tool_results and tool_results[-1].startswith("Ошибка:"):
+                return {"text": tool_results[-1], "tool_calls": []}
 
             if expressions and len(tool_results) < len(expressions):
                 expression = expressions[len(tool_results)]
@@ -209,6 +351,24 @@ class MockBrain(Brain):
                     ],
                 }
 
+            # Уровень 12: посчитали — теперь запишем результат в файл.
+            if _wants_write(lowered) and not wrote and tool_results:
+                return {
+                    "text": "",
+                    "tool_calls": [
+                        {
+                            "name": "write_file",
+                            "arguments": {
+                                "path": _target_file(user_text),
+                                "text": tool_results[-1],
+                            },
+                        }
+                    ],
+                }
+
+            if wrote:
+                return {"text": "Готово! Записал результат в файл.", "tool_calls": []}
+
             if len(tool_results) > 1:
                 return {
                     "text": "Готово! Результаты: " + ", ".join(tool_results),
@@ -217,6 +377,9 @@ class MockBrain(Brain):
 
             if tool_results:
                 result = tool_results[-1]
+                # Результаты поиска и памяти звучат понятно сами по себе.
+                if result.startswith(("Нашёл", "Ничего", "Запомнил")):
+                    return {"text": result, "tool_calls": []}
                 # Инструменты мимики сами возвращают фразу с «Готово»;
                 # не дублируем префикс.
                 text = result if result.startswith("Готово") else "Готово: " + result

@@ -23,6 +23,10 @@ DEFAULT_STATE: dict = {
     "persona_set": False,
     "packaged": False,
     "onboarded": False,
+    # Продвинутые уровни 10+ (необязательное продолжение закваски).
+    "remembers": False,
+    "searched": False,
+    "multi_tool": False,
 }
 
 BADGES: dict[int, str] = {
@@ -36,6 +40,9 @@ BADGES: dict[int, str] = {
     7: "Пилот",
     8: "Характер",
     9: "Хозяин",
+    10: "Память",
+    11: "Библиотекарь",
+    12: "Мастер",
 }
 
 
@@ -97,7 +104,17 @@ class State:
 
         self.data["talked"] = bool(loaded.get("talked", False))
 
-        for key in ("brain_tested", "used_tool", "multi_step", "persona_set", "packaged", "onboarded"):
+        for key in (
+            "brain_tested",
+            "used_tool",
+            "multi_step",
+            "persona_set",
+            "packaged",
+            "onboarded",
+            "remembers",
+            "searched",
+            "multi_tool",
+        ):
             self.data[key] = bool(loaded.get(key, False))
 
         self.data["schema_version"] = version

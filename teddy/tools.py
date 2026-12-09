@@ -15,6 +15,10 @@ from typing import Any
 
 SAFE_COMMANDS = {"echo", "pwd", "ls", "dir", "cat", "type", "whoami"}
 
+# Единый префикс ошибки «незнакомый инструмент». На него опирается Agent
+# (loop.py), чтобы не считать выдуманные имена настоящими вызовами.
+UNKNOWN_TOOL_PREFIX = "Ошибка: Тедди пока не знает инструмент"
+
 TOOL_SCHEMAS: list[dict] = [
     {
         "type": "function",
@@ -141,6 +145,58 @@ TOOL_SCHEMAS: list[dict] = [
             },
         },
     },
+    {
+        "type": "function",
+        "function": {
+            "name": "remember_fact",
+            "description": (
+                "Запомнить факт о хозяине надолго (например, имя или любимую тему). "
+                "Вызывай, когда ребёнок просит запомнить что-то о нём."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "key": {
+                        "type": "string",
+                        "description": "Короткое название факта: имя, любимая тема и т. п.",
+                    },
+                    "value": {
+                        "type": "string",
+                        "description": "Что именно запомнить.",
+                    },
+                },
+                "required": ["key", "value"],
+                "additionalProperties": False,
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "search_files",
+            "description": (
+                "Найти слово или фразу в своих текстовых файлах. Возвращает "
+                "строки с совпадениями. Вызывай, когда ребёнок просит что-то найти."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "query": {
+                        "type": "string",
+                        "description": "Слово или фраза для поиска.",
+                    },
+                    "path": {
+                        "type": "string",
+                        "description": (
+                            "Папка внутри дома Тедди. По умолчанию вся папка проекта."
+                        ),
+                    },
+                },
+                "required": ["query"],
+                "additionalProperties": False,
+            },
+        },
+    },
 ]
 
 _EXPRESSION_NAMES = ("smile", "wink", "ears", "blink")
@@ -154,6 +210,12 @@ _EXPRESSION_DONE = {
 _ALLOWED_BINOPS = (ast.Add, ast.Sub, ast.Mult, ast.Div, ast.FloorDiv, ast.Mod, ast.Pow)
 _PATH_COMMANDS = {"cat", "type", "ls", "dir"}
 
+# Лимиты поиска по файлам (уровень 11): чтобы оставаться быстрым и безопасным.
+_SEARCH_LIMIT = 20
+_MAX_FILE_BYTES = 200_000
+_MAX_FILES = 2000
+_SKIP_DIRS = {".git", "__pycache__", ".venv", ".dist", "node_modules"}
+
 
 def _friendly_error(message: str) -> str:
     return "Ошибка: " + message
@@ -162,10 +224,11 @@ def _friendly_error(message: str) -> str:
 class Toolbox:
     """Набор инструментов, ограниченный папкой проекта."""
 
-    def __init__(self, root: Path, on_expression=None):
+    def __init__(self, root: Path, on_expression=None, memory=None):
         self.root = Path(root).resolve()
         self._on_expression = on_expression
         self._expression_calls = 0
+        self.memory = memory
 
     def begin_turn(self) -> None:
         """Сбросить лимит мимики: один ответ — один ход."""
@@ -186,13 +249,17 @@ class Toolbox:
                 return self.run_command(args.get("cmd", ""))
             if name == "calculator":
                 return self.calculator(args.get("expr", ""))
+            if name == "remember_fact":
+                return self.remember_fact(args.get("key", ""), args.get("value", ""))
+            if name == "search_files":
+                return self.search_files(args.get("query", ""), args.get("path", "."))
             if name == "teddy_set_expression":
                 return self.set_expression(
                     args.get("expression", ""),
                     args.get("times", 1),
                     args.get("side"),
                 )
-            return _friendly_error(f"Тедди пока не знает инструмент «{name}».")
+            return f"{UNKNOWN_TOOL_PREFIX} «{name}»."
         except ValueError as exc:
             return _friendly_error(str(exc))
         except Exception:
@@ -403,6 +470,102 @@ class Toolbox:
         text = _EXPRESSION_DONE[name]
         if count > 1:
             text += f" (×{count})"
+        return text
+
+    # --- Память и поиск (уровни 10–11) --------------------------------
+
+    def remember_fact(self, key: Any, value: Any) -> str:
+        """Запомнить факт о хозяине в памяти Тедди."""
+        name = str(key if key is not None else "").strip()
+        content = str(value if value is not None else "").strip()
+        if not name:
+            return _friendly_error("нужно название заметки: например, имя.")
+        if not content:
+            return _friendly_error("нечего запоминать. Напиши, что запомнить.")
+        if self.memory is None:
+            return _friendly_error("память сейчас недоступна.")
+        try:
+            self.memory.remember(name, content)
+            self.memory.save()
+        except (OSError, ValueError):
+            return _friendly_error("не получилось сохранить заметку.")
+        return f"Запомнил: {name} — {content}."
+
+    def search_files(self, query: Any, path: Any = ".") -> str:
+        """Найти слово или фразу в текстовых файлах внутри дома Тедди."""
+        raw = str(query if query is not None else "").strip()
+        if not raw:
+            return _friendly_error("что искать? Напиши слово или фразу.")
+
+        target = self._safe_path(path)
+        if not target.exists():
+            return _friendly_error(f"папка «{self._display(target)}» не найдена.")
+        if target.is_file():
+            files: list[Path] = [target]
+        elif target.is_dir():
+            files = self._iter_text_files(target)
+        else:
+            return _friendly_error("по такому пути искать не получится.")
+
+        needle = raw.lower()
+        results: list[str] = []
+        for file in files:
+            text = self._read_text_limited(file)
+            if text is None:
+                continue
+            for number, line in enumerate(text.splitlines(), 1):
+                if needle in line.lower():
+                    results.append(f"{self._display(file)}:{number}: {line.strip()}")
+                    if len(results) >= _SEARCH_LIMIT:
+                        break
+            if len(results) >= _SEARCH_LIMIT:
+                break
+
+        if not results:
+            return f"Ничего не нашёл по запросу «{raw}»."
+        return "Нашёл:\n" + "\n".join(results)
+
+    def _iter_text_files(self, base: Path) -> list[Path]:
+        """Список текстовых файлов внутри песочницы (без служебных папок).
+
+        Обход идёт ленивым ``os.walk`` (служебные папки подрезаются заранее),
+        а каждый кандидат проверяется на выход за корень — в том числе по
+        симлинкам, которые ``is_file``/``read_text`` сами по себе раскрывают.
+        """
+        found: list[Path] = []
+        for dirpath, dirnames, filenames in os.walk(base):
+            dirnames[:] = sorted(name for name in dirnames if name not in _SKIP_DIRS)
+            for filename in sorted(filenames):
+                if len(found) >= _MAX_FILES:
+                    return found
+                candidate = Path(dirpath) / filename
+                if not self._is_within_root(candidate):
+                    continue
+                found.append(candidate)
+        return found
+
+    def _is_within_root(self, path: Path) -> bool:
+        """Путь после разрешения симлинков остаётся внутри корня проекта."""
+        try:
+            resolved = path.resolve()
+        except (OSError, RuntimeError, ValueError):
+            return False
+        try:
+            resolved.relative_to(self.root)
+        except ValueError:
+            return False
+        return True
+
+    def _read_text_limited(self, file: Path) -> str | None:
+        """Прочитать небольшой текстовый файл. Бинарные и большие — пропустить."""
+        try:
+            if file.stat().st_size > _MAX_FILE_BYTES:
+                return None
+            text = file.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            return None
+        if "\x00" in text:
+            return None
         return text
 
     # --- Калькулятор --------------------------------------------------

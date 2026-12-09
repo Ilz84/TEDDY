@@ -49,7 +49,7 @@ CACHE_ZIP = CACHE_DIR / "python-3.11.9-embed-amd64.zip"
 PYTHON_URL = "https://www.python.org/ftp/python/3.11.9/python-3.11.9-embed-amd64.zip"
 PYTHON_VERSION = "3.11.9"
 
-SELFTEST_TOTAL = 24
+SELFTEST_TOTAL = 25
 SELFTEST_TIMEOUT = 300
 
 APP_TREE = ("start.py", "teddy", "assets")

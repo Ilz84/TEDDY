@@ -5,9 +5,10 @@ from __future__ import annotations
 import json
 
 from .brain import Brain
+from .config import facts_line
 from .memory import Memory
 from .state import State
-from .tools import TOOL_SCHEMAS, Toolbox
+from .tools import TOOL_SCHEMAS, UNKNOWN_TOOL_PREFIX, Toolbox
 
 
 class Agent:
@@ -29,6 +30,15 @@ class Agent:
         self.max_steps = max_steps
         self.system_prompt = system_prompt
 
+    def _system_prompt(self) -> str:
+        """Системный промпт с актуальными фактами памяти (уровень 10)."""
+        base = self.system_prompt or ""
+        facts = self.memory.recall() if self.memory is not None else {}
+        line = facts_line(facts)
+        if line:
+            return (base + " " + line).strip()
+        return base
+
     def run(self, user_text: str) -> str:
         """Ответить на сообщение пользователя, при необходимости вызвав инструменты."""
         begin_turn = getattr(self.toolbox, "begin_turn", None)
@@ -36,11 +46,13 @@ class Agent:
             begin_turn()
         self.memory.add_message("user", str(user_text))
         tools_used = 0
+        names_used: set[str] = set()
 
         for step in range(self.max_steps):
             messages = self.memory.history()
-            if self.system_prompt:
-                messages = [{"role": "system", "content": self.system_prompt}] + messages
+            system = self._system_prompt()
+            if system:
+                messages = [{"role": "system", "content": system}] + messages
             try:
                 reply = self.brain.ask(messages, TOOL_SCHEMAS)
             except Exception:
@@ -85,6 +97,10 @@ class Agent:
                 )
                 for call_id, name, arguments in prepared:
                     result = self.toolbox.run(name, arguments)
+                    # Незнакомый инструмент не считается «настоящим» вызовом,
+                    # иначе два разных опечатанных имени включили бы multi_tool.
+                    if not result.startswith(UNKNOWN_TOOL_PREFIX):
+                        names_used.add(name)
                     self.memory.add_message("tool", result, tool_call_id=call_id)
 
                 tools_used += len(prepared)
@@ -92,6 +108,12 @@ class Agent:
                     self.state.set("used_tool", True)
                     if tools_used >= 2:
                         self.state.set("multi_step", True)
+                    if len(names_used) >= 2:
+                        self.state.set("multi_tool", True)
+                    if "remember_fact" in names_used:
+                        self.state.set("remembers", True)
+                    if "search_files" in names_used:
+                        self.state.set("searched", True)
                 continue
 
             text = reply.get("text")

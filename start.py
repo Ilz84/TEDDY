@@ -84,6 +84,18 @@ NEXT_STEPS: dict[int, str] = {
         "Создай паспорт питомца: python start.py passport. "
         "Потом выполни: python start.py check"
     ),
+    10: (
+        "Расскажи Тедди о себе и попроси запомнить: «запомни, что меня зовут …». "
+        "Потом выполни: python start.py check"
+    ),
+    11: (
+        "Попроси Тедди найти слово в файлах: «найди космос». "
+        "Потом выполни: python start.py check"
+    ),
+    12: (
+        "Дай Тедди задачу с двумя инструментами: «посчитай 2+2 и запиши в файл». "
+        "Потом выполни: python start.py check"
+    ),
 }
 
 DOCTOR_INTRO = (
@@ -128,6 +140,11 @@ HELP_TEXT = """TEDDY — твой ИИ-питомец.
   8 «Характер»    — настрой имя и характер: python start.py character.
   9 «Хозяин»      — создай паспорт питомца: python start.py passport.
 
+Продолжение (необязательное):
+  10 «Память»        — попроси запомнить: «запомни, что меня зовут …».
+  11 «Библиотекарь»  — попроси найти: «найди космос».
+  12 «Мастер»        — две задачи сразу: «посчитай 2+2 и запиши в файл».
+
 В чате напиши «выход» или «exit», чтобы закончить."""
 
 
@@ -157,7 +174,7 @@ def ensure_files(root: Path) -> dict:
 
 
 def _hint(level: int) -> str:
-    return NEXT_STEPS.get(level, "Следующие уровни скоро появятся. Отдыхай и расти дальше!")
+    return NEXT_STEPS.get(level, "Все уровни закваски пройдены! Учи Тедди новому.")
 
 
 # --- Питомец -----------------------------------------------------------
@@ -446,7 +463,7 @@ def cmd_chat(root: Path, config: dict, memory: Memory, state: State) -> int:
     pet_name = pet.name
 
     brain = make_brain(config)
-    toolbox = Toolbox(root, on_expression=pet.play_expression)
+    toolbox = Toolbox(root, on_expression=pet.play_expression, memory=memory)
     agent = Agent(
         brain,
         toolbox,
@@ -519,7 +536,8 @@ def cmd_check(root: Path, config: dict, state: State) -> int:
     passed, message = run_check(level, root, state)
 
     if not passed:
-        pet_before.play("error", cycles=1, delay=0.1)
+        # За последним уровнем не «ошибка», а поздравление: закваска пройдена.
+        pet_before.play("success" if level >= 13 else "error", cycles=1, delay=0.1)
         ui.info(message)
         return 0
 
@@ -1356,6 +1374,34 @@ def _selftest() -> int:
                 f"type={content in typ}, echo={'Привет, кириллица!' in echo}",
             )
 
+        def test_levels_10_plus() -> tuple[bool, str]:
+            quest_root = temp_root / "lvl_10plus"
+            home = quest_root / "teddy_home"
+            home.mkdir(parents=True)
+            (home / "notes.txt").write_text("Тедди любит космос", encoding="utf-8")
+
+            mem = Memory(quest_root / "memory.json")
+            st = State(quest_root / "state.json")
+            ag = Agent(MockBrain(), Toolbox(quest_root, memory=mem), mem, state=st)
+
+            ag.run("запомни, что меня зовут Аня")
+            ag.run("найди космос")
+            ag.run("посчитай 2+2 и запиши в файл")
+
+            remember_ok = st.get("remembers") is True and mem.recall("имя") == "Аня"
+            search_ok = st.get("searched") is True
+            multi_ok = st.get("multi_tool") is True
+            checks_ok = (
+                run_check(10, quest_root, st)[0]
+                and run_check(11, quest_root, st)[0]
+                and run_check(12, quest_root, st)[0]
+            )
+            return (
+                remember_ok and search_ok and multi_ok and checks_ok,
+                f"память={remember_ok}, поиск={search_ok}, "
+                f"два инструмента={multi_ok}, проверки={checks_ok}",
+            )
+
         check("1. MockBrain отвечает без сети", test_mock_text)
         check("2. Калькулятор считает 2+2", test_calculator)
         check("3. Песочница не пускает за пределы дома", test_sandbox)
@@ -1380,6 +1426,7 @@ def _selftest() -> int:
         check("22. Команды echo/pwd/whoami и алиасы работают", test_command_builtins)
         check("23. Команды не выходят за пределы песочницы", test_command_sandbox)
         check("24. Команды дружат с пробелами и кириллицей", test_command_unicode_paths)
+        check("25. Уровни 10+ (память, поиск, два инструмента)", test_levels_10_plus)
 
     passed = sum(1 for _, ok, _ in results if ok)
     total = len(results)

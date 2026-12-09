@@ -60,11 +60,26 @@ def load_config(root: Path) -> dict:
     return config
 
 
-def build_system_prompt(persona: dict | None) -> str:
+def facts_line(facts: dict | None) -> str:
+    """Строка «Ты помнишь о хозяине: …» из памяти. Пусто — если фактов нет."""
+    facts = facts if isinstance(facts, dict) else {}
+    remembered: list[str] = []
+    for key, value in facts.items():
+        key_text = str(key).strip()
+        value_text = str(value).strip()
+        if key_text and value_text:
+            remembered.append(f"{key_text} — {value_text}")
+    if not remembered:
+        return ""
+    return "Ты помнишь о хозяине: " + "; ".join(remembered[:20]) + "."
+
+
+def build_system_prompt(persona: dict | None, facts: dict | None = None) -> str:
     """Собрать системный промпт Тедди из характера и правил игры.
 
     Промпт всегда непустой: даже без заданного характера Тедди знает, кто
-    он, как отвечать и как показывать мимику.
+    он, как отвечать и как показывать мимику. Если переданы ``facts`` (память
+    уровня 10), они добавляются строкой — так и mock, и живой мозг «помнят».
     """
     persona = persona if isinstance(persona, dict) else {}
 
@@ -79,6 +94,11 @@ def build_system_prompt(persona: dict | None) -> str:
         parts.append(f"Твой характер: {character}.")
     if favorite:
         parts.append(f"Твоя любимая тема: {favorite}.")
+
+    remembered = facts_line(facts)
+    if remembered:
+        parts.append(remembered)
+
     parts.append("Отвечай по-русски, коротко и дружелюбно. Если не знаешь — честно скажи.")
     parts.append(
         "Если тебя просят улыбнуться, подмигнуть, пошевелить ушками или моргнуть — "

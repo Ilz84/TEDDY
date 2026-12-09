@@ -46,7 +46,7 @@
 
 **Технический ландшафт (проверено):**
 - Чистый **Python stdlib**, без сторонних зависимостей; минимум Python 3.10+, CI на 3.11/3.12.
-- **113 unittest-тестов** (`tests/`) + **24 встроенных self-check** (`python start.py --selftest`).
+- **140 unittest-тестов** (`tests/`) + **25 встроенных self-check** (`python start.py --selftest`).
 - CLI без argparse — ручной диспетчер (`start.py`). Модули в `teddy/`: `brain.py`,
   `tools.py`, `loop.py`, `memory.py`, `state.py`, `checks.py`, `config.py`,
   `doctor.py`, `report.py`, `ui.py`, `ascii.py`, `assets.py`, `render.py`.
@@ -147,7 +147,7 @@
 
 - **Верификатор** независимо проверяет каждую задачу против её DoD:
   - точные команды и их exit-коды;
-  - самопроверка: `uv run --python 3.11 python start.py --selftest` → `24/24`;
+  - самопроверка: `uv run --python 3.11 python start.py --selftest` → `25/25`;
   - юнит-тесты: `uv run --python 3.11 python -m unittest discover -s tests -v`;
   - для арта — `design/tools/validate_cel.py` (exit 0) и моно-тест силуэта;
   - для текстов — линт стиля и рубрика «Приёмка».
@@ -349,7 +349,7 @@ image-gen→`chafa`/`ascii-image-converter` только для **референ
 ### 6.3 Обязательные врата приёмки (Definition of Done волны/задачи)
 
 1. `uv run --python 3.11 python -m compileall -q start.py teddy tools`
-2. `uv run --python 3.11 python start.py --selftest` → **`24/24 PASS`**. Счётчик
+2. `uv run --python 3.11 python start.py --selftest` → **`25/25 PASS`**. Счётчик
    проверок синхронно зафиксирован в `start.py` (selftest), в CI и в
    `tools/build_windows.py` (`SELFTEST_TOTAL`); при изменении числа обновить
    все три места одним коммитом.
@@ -583,7 +583,7 @@ Heartbeat пишет в реестр `head`/`head_branch` (последний к
 
 **Метрики волны/задачи:**
 - DoD выполнен (бинарно) + все врата §6.3 зелёные;
-- отсутствие регрессий (selftest 24/24, все unittest зелёные, doctor без fail);
+- отсутствие регрессий (selftest 25/25, все unittest зелёные, doctor без fail);
 - для арта — пройденные машинные гейты и вердикт.
 
 **Бюджет:** мультиагентные прогоны дороги — ориентир **~15× токенов к чату**.
@@ -617,7 +617,7 @@ Scale-effort: простые задачи — 1 агент; сравнение �
 
 - [ ] Прочитаны `AGENT_TEAM_PROMPT.md`, `PLAN.md` (§§1–8, 16–18), `PROMPTS.md`,
       `CONTRIBUTING.md`, `design/review-workflow.md`, `design/gate-log.md`.
-- [ ] Проверена база: `uv run --python 3.11 python start.py --selftest` → 24/24;
+- [ ] Проверена база: `uv run --python 3.11 python start.py --selftest` → 25/25;
       `… python -m unittest discover -s tests -v` → все зелёные;
       `… python start.py doctor` → без fail.
 - [ ] Сформирована стратегия волны (`agents/<wave>/strategy.md`) с вариантами и выбором.

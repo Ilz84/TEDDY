@@ -201,7 +201,7 @@ class BuildReportTest(unittest.TestCase):
         self.assertEqual(report["students"][0]["label"], "класс/Аня")
 
     def test_high_level_has_completion_hint(self) -> None:
-        self._make("class/Аня/progress.json", 12)
+        self._make("class/Аня/progress.json", 13)
 
         report = build_report(find_progress_files([self.root]), base=self.root)
 
