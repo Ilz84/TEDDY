@@ -106,7 +106,10 @@ def play(kind: str, stage: str, tier: str, speed: float, force: bool) -> None:
                 if i == 0:
                     out.write("\n")
                 else:
-                    out.write(f"\x1b[{len(data['frames'][i - 1]['rows']) + 1}A")
+                    # вернуться в начало предыдущего кадра: на строку выше
+                    # приходится подниматься (len строк) + 1 (перевод строки
+                    # после последней строки предыдущего кадра)
+                    out.write(f"\x1b[{len(lines)}A\x1b[{len(lines) + 1}D\x1b[0J")
                 for line in lines:
                     out.write("\x1b[2K" + line + "\n")
                 out.flush()
