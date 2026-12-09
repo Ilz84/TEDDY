@@ -75,6 +75,9 @@ python tools/build_windows.py
 | `python start.py passport` | создать паспорт питомца |
 | `python start.py pet` | показать и переименовать питомца |
 | `python start.py expressions` | показать мимику: улыбка, подмигивание, ушки, моргание |
+| `python start.py migrate` | обновить формат `state.json` (с бэкапом) |
+| `python start.py reset` | сбросить прогресс (с бэкапом, спросит подтверждение) |
+| `python start.py export` | сохранить прогресс и паспорт в `teddy_home/` |
 | `python start.py doctor` | проверить, что всё готово к игре |
 | `python start.py help` | справка |
 | `python start.py --selftest` | самопроверка проекта |

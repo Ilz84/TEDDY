@@ -32,7 +32,7 @@ from teddy.checks import run_check  # noqa: E402
 from teddy.config import DEFAULT_CONFIG, build_system_prompt, load_config  # noqa: E402
 from teddy.loop import Agent  # noqa: E402
 from teddy.memory import Memory  # noqa: E402
-from teddy.state import BADGES, State  # noqa: E402
+from teddy.state import BADGES, SCHEMA_VERSION, State  # noqa: E402
 from teddy.tools import TOOL_SCHEMAS, Toolbox  # noqa: E402
 from teddy.ascii import PET_KINDS, STAGE_NAMES, Pet, stage_for_level  # noqa: E402
 from teddy import ui  # noqa: E402
@@ -95,6 +95,9 @@ HELP_TEXT = """TEDDY — твой ИИ-питомец.
   python start.py passport    создать паспорт питомца
   python start.py pet         показать и переименовать питомца
   python start.py expressions  показать мимику (улыбка, подмигивание, ушки, моргание)
+  python start.py migrate     обновить формат state.json до новой версии
+  python start.py reset       сбросить прогресс (сохранит state.json.bak)
+  python start.py export      сохранить прогресс и паспорт в файл
   python start.py doctor      проверить, что всё готово к игре
   python start.py --no-anim   без анимации (или TEDDY_ASCII=0)
   python start.py help        эта справка
@@ -567,6 +570,119 @@ def cmd_pet(root: Path, config: dict, state: State) -> int:
         ui.say(f"Теперь меня зовут {name}!", name)
     else:
         ui.info("Имя не менял.")
+    return 0
+
+
+def cmd_migrate(root: Path, state: State) -> int:
+    """Обновить state.json до текущей версии схемы (с бэкапом)."""
+    try:
+        old, new = state.migrate()
+    except ValueError as exc:
+        ui.error(str(exc))
+        return 1
+    except OSError as exc:
+        ui.error(
+            "не получилось обновить state.json: "
+            f"{exc.__class__.__name__}. Проверь папку проекта."
+        )
+        return 1
+
+    if new > old:
+        print(f"state.json: версия {old} → {new} (бэкап state.json.bak)")
+    else:
+        print(f"state.json уже актуален (версия {new})")
+    return 0
+
+
+def cmd_reset(root: Path, state: State, assume_yes: bool) -> int:
+    """Сбросить прогресс, сохранив старый state.json в state.json.bak."""
+    if not assume_yes:
+        interactive = False
+        try:
+            interactive = bool(sys.stdin.isatty())
+        except (AttributeError, ValueError):
+            interactive = False
+        if not interactive:
+            ui.error(
+                "для сброса в неинтерактивном режиме нужно подтверждение."
+            )
+            ui.info("Запусти: python start.py reset --yes")
+            return 1
+
+        try:
+            answer = ui.ask(
+                "Сбросить прогресс? Старое состояние сохранится в state.json.bak. "
+                "Напиши «да»: "
+            )
+        except (EOFError, KeyboardInterrupt):
+            answer = ""
+
+        if answer.strip().lower() != "да":
+            print("Отмена, ничего не меняю")
+            return 0
+
+    path = state.path
+    if path.exists():
+        try:
+            path.replace(path.with_name(path.name + ".bak"))
+        except OSError as exc:
+            ui.error(
+                "не получилось сохранить бэкап state.json: "
+                f"{exc.__class__.__name__}."
+            )
+            return 1
+
+    state.reset()
+    print("Готово: прогресс сброшен, начинаем с уровня 0.")
+    return 0
+
+
+def cmd_export(
+    root: Path, config: dict, state: State, out: str | None
+) -> int:
+    """Сохранить прогресс (JSON) и паспорт питомца в папку проекта."""
+    root_resolved = Path(root).resolve()
+    if out:
+        target = Path(out)
+        if not target.is_absolute():
+            target = root_resolved / target
+    else:
+        target = root_resolved / "teddy_home" / "progress.json"
+
+    try:
+        target = target.resolve()
+        target.relative_to(root_resolved)
+    except (OSError, ValueError):
+        ui.error("можно сохранять только внутри папки проекта")
+        return 1
+
+    persona = _persona(config)
+    payload = {
+        "format": "teddy-progress",
+        "schema_version": SCHEMA_VERSION,
+        "state": state.data,
+        "pet": {
+            "kind": config.get("pet_kind"),
+            "name": persona.get("name"),
+        },
+        "persona": persona,
+    }
+
+    try:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(
+            json.dumps(payload, ensure_ascii=False, indent=2),
+            encoding="utf-8",
+        )
+        passport = _write_passport(root, config, state)
+    except OSError:
+        ui.error(
+            "не получилось сохранить экспорт. Проверь, что папка проекта доступна."
+        )
+        return 1
+
+    print("Экспорт прогресса: " + str(target))
+    print("Паспорт питомца: " + str(passport))
     return 0
 
 
@@ -1222,6 +1338,7 @@ def main(argv: list[str]) -> int:
     state = data["state"]
 
     command = args[1].strip().lower() if len(args) > 1 else ""
+    assume_yes = "--yes" in args or "-y" in args
 
     if command in ("check", "проверка", "проверить"):
         return cmd_check(ROOT, config, state)
@@ -1239,6 +1356,13 @@ def main(argv: list[str]) -> int:
         return cmd_pet(ROOT, config, state)
     if command in ("expressions", "expression", "мимика"):
         return cmd_expressions(ROOT, config, state)
+    if command in ("migrate", "миграция"):
+        return cmd_migrate(ROOT, state)
+    if command in ("reset", "сброс"):
+        return cmd_reset(ROOT, state, assume_yes)
+    if command in ("export", "экспорт"):
+        out = args[2] if len(args) > 2 and not args[2].startswith("-") else None
+        return cmd_export(ROOT, config, state, out)
     if command in ("doctor", "доктор", "диагностика"):
         return cmd_doctor(ROOT, fix="--fix" in args)
     if command in ("help", "справка", "-h", "--help"):

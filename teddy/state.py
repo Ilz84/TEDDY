@@ -5,11 +5,15 @@
 
 from __future__ import annotations
 
+import copy
 import json
 from pathlib import Path
 from typing import Any
 
+SCHEMA_VERSION = 2
+
 DEFAULT_STATE: dict = {
+    "schema_version": SCHEMA_VERSION,
     "level": 0,
     "badges": [],
     "talked": False,
@@ -40,12 +44,19 @@ class State:
 
     def __init__(self, path: Path):
         self.path = Path(path)
-        self.data: dict = dict(DEFAULT_STATE)
+        self.data: dict = copy.deepcopy(DEFAULT_STATE)
+        self.loaded_version: int | None = None
+        self.load_ok: bool = False
+        self.needs_migration: bool = False
         self.load()
 
     def load(self) -> None:
         """Прочитать состояние с диска. При ошибке — значения по умолчанию."""
-        self.data = dict(DEFAULT_STATE)
+        self.data = copy.deepcopy(DEFAULT_STATE)
+        self.loaded_version = None
+        self.load_ok = False
+        self.needs_migration = False
+
         if not self.path.exists():
             return
 
@@ -56,6 +67,25 @@ class State:
 
         if not isinstance(loaded, dict):
             return
+
+        self.load_ok = True
+
+        raw_version = loaded.get("schema_version", 1)
+        if (
+            isinstance(raw_version, int)
+            and not isinstance(raw_version, bool)
+            and raw_version >= 1
+        ):
+            version = raw_version
+        else:
+            version = 1
+        self.loaded_version = version
+
+        # Неизвестные ключи сохраняем: новые версии игры могут добавлять поля,
+        # и старая версия не должна их терять.
+        for key, value in loaded.items():
+            if key not in DEFAULT_STATE:
+                self.data[key] = value
 
         level = loaded.get("level")
         if isinstance(level, int) and not isinstance(level, bool) and level >= 0:
@@ -69,6 +99,47 @@ class State:
 
         for key in ("brain_tested", "used_tool", "multi_step", "persona_set", "packaged", "onboarded"):
             self.data[key] = bool(loaded.get(key, False))
+
+        self.data["schema_version"] = version
+        self.needs_migration = version < SCHEMA_VERSION
+
+    def migrate(self) -> tuple[int, int]:
+        """Обновить формат state.json до SCHEMA_VERSION.
+
+        Возвращает ``(старая_версия, новая_версия)``. Битый файл не трогаем:
+        поднимаем ValueError, чтобы CLI показал понятную ошибку.
+        """
+        if not self.load_ok:
+            raise ValueError(
+                "state.json не читается: файл повреждён или это не объект JSON. "
+                "Почини его: python start.py doctor --fix"
+            )
+
+        if not self.needs_migration:
+            return (SCHEMA_VERSION, SCHEMA_VERSION)
+
+        old_version = self.loaded_version if self.loaded_version is not None else 1
+
+        if self.path.exists():
+            backup = self.path.with_name(self.path.name + ".bak")
+            self.path.replace(backup)
+
+        self.data["schema_version"] = SCHEMA_VERSION
+        self.loaded_version = SCHEMA_VERSION
+        self.needs_migration = False
+        self.save()
+        return (old_version, SCHEMA_VERSION)
+
+    def reset(self) -> None:
+        """Вернуть состояние к значениям по умолчанию и сохранить.
+
+        Бэкап старого state.json делает CLI перед вызовом.
+        """
+        self.data = copy.deepcopy(DEFAULT_STATE)
+        self.loaded_version = SCHEMA_VERSION
+        self.load_ok = True
+        self.needs_migration = False
+        self.save()
 
     def save(self) -> None:
         """Записать состояние на диск. Ошибки записи не ломают игру."""
