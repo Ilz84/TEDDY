@@ -4,11 +4,11 @@
   "pc_id": "main-pc",
   "branch": "agent/main-pc/fox-assets-fox-pet",
   "started_at": "2026-12-09T16:30:08Z",
-  "heartbeat_at": "2026-12-09T18:08:56Z",
+  "heartbeat_at": "2026-12-09T18:12:05Z",
   "ttl_seconds": 1800,
-  "head": "ae41c827fefc4d12998d41cca1440089de5b988e",
+  "head": "a17ab3f38a61b21d3a879d43c7594ec966160b28",
   "head_branch": "agent/main-pc/fox-assets-fox-pet",
-  "progress": "REJECT G1 гибрид → пересмотр G0: APPROVE B «Лиса-молния», 18 ассетов перегенерированы, validate/selftest/тесты OK",
+  "progress": "Лиса-молния: молния панели починена, 18 ассетов, validate+selftest 25/25+280 тестов OK",
   "prev_owners": [],
   "note": ""
 }
