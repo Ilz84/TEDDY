@@ -32,11 +32,14 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
 # Дефолт направления A «Плюш» (design/directions/A/style.md). Если
 # palette.json отсутствует, этих значений достаточно для цветного рендера.
+# Значения обязаны совпадать с assets/pets/bear/palette.json (после G5
+# EYE осветлён, чтобы глаза не сливались с тёмным фоном). Синхронность
+# проверяет tests/test_assets.py.
 DEFAULT_PALETTE: dict[str, dict[str, Any]] = {
     "FUR": {"truecolor": "#E8C79E", "256": 223, "16": "yellow"},
     "FUR_DARK": {"truecolor": "#B98A5E", "256": 137, "16": "yellow"},
-    "INK": {"truecolor": "#6E4A32", "256": 95, "16": "bright black"},
-    "EYE": {"truecolor": "#2B1D14", "256": 234, "16": "black"},
+    "INK": {"truecolor": "#6E4A32", "256": 95, "16": "yellow"},
+    "EYE": {"truecolor": "#7A5C3E", "256": 95, "16": "bright black"},
     "ACCENT": {"truecolor": "#E25B64", "256": 167, "16": "red"},
     "AURA": {"truecolor": "#FFE9C9", "256": 229, "16": "white"},
     "SHADOW": {"truecolor": "#8C8C8C", "256": 245, "16": "bright black"},
