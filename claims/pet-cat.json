@@ -4,11 +4,11 @@
   "pc_id": "pc1",
   "branch": "agent/pc1/pet-cat",
   "started_at": "2026-12-09T10:24:33Z",
-  "heartbeat_at": "2026-12-09T10:24:33Z",
+  "heartbeat_at": "2026-12-09T12:15:41Z",
   "ttl_seconds": 7200,
-  "head": null,
-  "head_branch": null,
-  "progress": "",
+  "head": "b86d3fc4eaa14229b193688222d621d8dfeb0908",
+  "head_branch": "agent/pc1/pet-cat",
+  "progress": "G0/G1 APPROVE; ветка запушена b86d3fc (направления cat-A/B/C, pet-aware инструменты, palette/meta кота, idle teen). Осталось: idle-cryptic (G2) -> сборка ассетов -> показ G2 арт-директору.",
   "prev_owners": [],
   "note": ""
 }
