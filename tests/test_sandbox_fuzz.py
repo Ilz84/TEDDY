@@ -66,7 +66,12 @@ class FuzzBaseTest(unittest.TestCase):
     def setUp(self) -> None:
         self._tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self._tmp.cleanup)
-        self.base = Path(self._tmp.name)
+        # resolve() обязателен: на Windows tempfile может вернуть короткий
+        # 8.3-путь (например, C:\Users\6475~1\... при не-ASCII имени
+        # пользователя), а expected_target() резолвит через Toolbox-семантику
+        # в длинное представление. relative_to сравнивает посимвольно, поэтому
+        # оба пути должны быть в одном виде, иначе тест даёт ложные ошибки.
+        self.base = Path(self._tmp.name).resolve()
         self.root = self.base / "project"
         self.root.mkdir()
         self.outside = self.base / "outside"
