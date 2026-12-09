@@ -24,6 +24,8 @@ EXPECTED_FILES = {
     "guide.html",
     "checklist.html",
     "screenshot.svg",
+    "teddy-pet-mono.woff2",
+    "teddy-pet-mono.LICENSE.txt",
     "LICENSE",
     "LICENSE-CONTENT",
 }
@@ -93,11 +95,37 @@ class DocsBuildTest(unittest.TestCase):
     def test_license_and_screenshot_are_byte_copies(self) -> None:
         sources = {
             "screenshot.svg": ROOT / "docs" / "screenshot.svg",
+            "teddy-pet-mono.woff2": ROOT / "docs" / "teddy-pet-mono.woff2",
+            "teddy-pet-mono.LICENSE.txt": ROOT / "docs" / "teddy-pet-mono.LICENSE.txt",
             "LICENSE": ROOT / "LICENSE",
             "LICENSE-CONTENT": ROOT / "LICENSE-CONTENT",
         }
         for name, source in sources.items():
             self.assertEqual((self.out / name).read_bytes(), source.read_bytes(), name)
+
+    def test_pet_art_fits_fixed_canvas(self) -> None:
+        """Кадры арта — 11 символов в ширину и не выше 7 строк."""
+        for name in ("index.html", "index.en.html"):
+            text = (ROOT / "docs" / name).read_text(encoding="utf-8")
+            self.assertIn('font-family: "TEDDY Pet Mono"', text, name)
+            self.assertIn('url("teddy-pet-mono.woff2")', text, name)
+            self.assertIn("width: 11ch", text, name)
+            self.assertIn("height: 8.75em", text, name)
+            self.assertIn("overflow: hidden", text, name)
+
+            match = re.search(r"var STAGES = \[(.*?)\n  \];", text, re.S)
+            self.assertIsNotNone(match, name)
+            frames = [
+                frame
+                for frame in re.findall(r'"((?:[^"\\]|\\.)*)"', match.group(1))
+                if "\\n" in frame
+            ]
+            self.assertGreaterEqual(len(frames), 3, name)
+            for frame in frames:
+                lines = frame.replace("\\n", "\n").split("\n")
+                self.assertLessEqual(len(lines), 7, name)
+                for line in lines:
+                    self.assertEqual(len(line), 11, f"{name}: {line!r}")
 
     def test_repeat_build_is_byte_identical(self) -> None:
         with tempfile.TemporaryDirectory() as second_tmp:

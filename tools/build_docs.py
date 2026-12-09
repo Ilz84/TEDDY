@@ -35,6 +35,8 @@ MD_TO_HTML = {
 # Порядок фиксирован для детерминированности.
 COPY_FILES = (
     ("docs/screenshot.svg", "screenshot.svg"),
+    ("docs/teddy-pet-mono.woff2", "teddy-pet-mono.woff2"),
+    ("docs/teddy-pet-mono.LICENSE.txt", "teddy-pet-mono.LICENSE.txt"),
     ("LICENSE", "LICENSE"),
     ("LICENSE-CONTENT", "LICENSE-CONTENT"),
 )
