@@ -10,6 +10,7 @@ from __future__ import annotations
 import ast
 import os
 import shlex
+import stat
 from pathlib import Path
 from typing import Any
 
@@ -216,6 +217,15 @@ _MAX_FILE_BYTES = 200_000
 _MAX_FILES = 2000
 _SKIP_DIRS = {".git", "__pycache__", ".venv", ".dist", "node_modules"}
 
+# Лимиты файлов и вывода (волна 4): большой файл или ответ не должны
+# забивать память и диалог. Тексты-пометки — часть детского контракта.
+_MAX_READ_BYTES = 200_000
+_MAX_WRITE_BYTES = 200_000
+_MAX_LIST_ENTRIES = 200
+_MAX_RESULT_CHARS = 20_000
+_BIG_FILE_SUFFIX = "\n… Файл большой — показал начало."
+_LONG_RESULT_SUFFIX = "\n… Ответ оказался длинным — показал начало."
+
 
 def _friendly_error(message: str) -> str:
     return "Ошибка: " + message
@@ -240,30 +250,42 @@ class Toolbox:
             if not isinstance(args, dict):
                 args = {}
             if name == "read_file":
-                return self.read_file(args.get("path", ""))
-            if name == "write_file":
-                return self.write_file(args.get("path", ""), args.get("text", ""))
-            if name == "list_files":
-                return self.list_files(args.get("path", "."))
-            if name == "run_command":
-                return self.run_command(args.get("cmd", ""))
-            if name == "calculator":
-                return self.calculator(args.get("expr", ""))
-            if name == "remember_fact":
-                return self.remember_fact(args.get("key", ""), args.get("value", ""))
-            if name == "search_files":
-                return self.search_files(args.get("query", ""), args.get("path", "."))
-            if name == "teddy_set_expression":
-                return self.set_expression(
+                result = self.read_file(args.get("path", ""))
+            elif name == "write_file":
+                result = self.write_file(args.get("path", ""), args.get("text", ""))
+            elif name == "list_files":
+                result = self.list_files(args.get("path", "."))
+            elif name == "run_command":
+                result = self.run_command(args.get("cmd", ""))
+            elif name == "calculator":
+                result = self.calculator(args.get("expr", ""))
+            elif name == "remember_fact":
+                result = self.remember_fact(
+                    args.get("key", ""), args.get("value", "")
+                )
+            elif name == "search_files":
+                result = self.search_files(
+                    args.get("query", ""), args.get("path", ".")
+                )
+            elif name == "teddy_set_expression":
+                result = self.set_expression(
                     args.get("expression", ""),
                     args.get("times", 1),
                     args.get("side"),
                 )
-            return f"{UNKNOWN_TOOL_PREFIX} «{name}»."
+            else:
+                result = f"{UNKNOWN_TOOL_PREFIX} «{name}»."
         except ValueError as exc:
-            return _friendly_error(str(exc))
+            result = _friendly_error(str(exc))
         except Exception:
-            return _friendly_error("Тедди не смог выполнить это действие. Попробуй ещё раз.")
+            result = _friendly_error(
+                "Тедди не смог выполнить это действие. Попробуй ещё раз."
+            )
+
+        if isinstance(result, str) and len(result) > _MAX_RESULT_CHARS:
+            keep = _MAX_RESULT_CHARS - len(_LONG_RESULT_SUFFIX)
+            result = result[: max(0, keep)] + _LONG_RESULT_SUFFIX
+        return result
 
     # --- Пути ---------------------------------------------------------
 
@@ -294,26 +316,117 @@ class Toolbox:
 
     # --- Файлы --------------------------------------------------------
 
+    def _open_regular(self, target: Path, flags: int) -> int:
+        """Открыть обычный файл с проверкой типа и числа ссылок.
+
+        Финальный компонент открывается с ``O_NOFOLLOW`` (где есть), а тип и
+        ``st_nlink`` проверяются уже по открытому дескриптору — так симлинк
+        или подменённый файл не проскочат между проверкой и чтением.
+        """
+        open_flags = flags
+        for name in ("O_CLOEXEC", "O_NOFOLLOW", "O_NONBLOCK"):
+            value = getattr(os, name, None)
+            if value is not None:
+                open_flags |= value
+        try:
+            fd = os.open(target, open_flags, 0o666)
+        except OSError:
+            raise ValueError(
+                f"не получилось открыть файл «{target.name}»."
+            ) from None
+        try:
+            st = os.fstat(fd)
+        except OSError:
+            os.close(fd)
+            raise ValueError(
+                f"не получилось открыть файл «{target.name}»."
+            ) from None
+        if not stat.S_ISREG(st.st_mode):
+            os.close(fd)
+            raise ValueError(
+                f"«{target.name}» — это не обычный файл. "
+                "Тедди работает только с текстовыми файлами."
+            )
+        if st.st_nlink > 1:
+            os.close(fd)
+            raise ValueError(
+                "Тедди не трогает файлы, у которых есть двойник в другом месте. "
+                "Скопируй нужное внутрь проекта."
+            )
+        return fd
+
     def read_file(self, path: Any) -> str:
         target = self._safe_path(path)
         if not target.exists():
             return _friendly_error(f"файл «{self._display(target)}» не найден.")
         if not target.is_file():
             return _friendly_error(f"«{self._display(target)}» — это не файл.")
+        fd = self._open_regular(target, os.O_RDONLY)
         try:
-            return target.read_text(encoding="utf-8", errors="replace")
+            with os.fdopen(fd, "rb") as handle:
+                fd = -1
+                raw = handle.read(_MAX_READ_BYTES + 1)
         except OSError:
-            return _friendly_error(f"не получилось прочитать файл «{self._display(target)}».")
+            return _friendly_error(
+                f"не получилось прочитать файл «{self._display(target)}»."
+            )
+        finally:
+            if fd != -1:
+                try:
+                    os.close(fd)
+                except OSError:
+                    pass
+
+        too_big = len(raw) > _MAX_READ_BYTES
+        if too_big:
+            raw = raw[:_MAX_READ_BYTES]
+        text = raw.decode("utf-8", errors="replace")
+        if too_big:
+            text += _BIG_FILE_SUFFIX
+        return text
 
     def write_file(self, path: Any, text: Any) -> str:
         target = self._safe_path(path)
-        if target == self.root or target.is_dir():
-            return _friendly_error("нельзя записать текст в папку, нужен файл.")
         try:
             target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_text(str(text), encoding="utf-8")
         except OSError:
-            return _friendly_error(f"не получилось записать файл «{self._display(target)}».")
+            return _friendly_error(
+                f"не получилось записать файл «{self._display(target)}»."
+            )
+        if target == self.root or target.is_dir():
+            return _friendly_error("нельзя записать текст в папку, нужен файл.")
+        text = str(text)
+        try:
+            data = text.encode("utf-8")
+        except UnicodeEncodeError:
+            return _friendly_error(
+                "в тексте есть символ, который нельзя сохранить. "
+                "Убери его и попробуй ещё раз."
+            )
+        # Лимит в байтах, а не в символах: файл, который записал сам Тедди,
+        # должен читаться целиком. Кириллица занимает по 2 байта на букву.
+        if len(data) > _MAX_WRITE_BYTES:
+            return _friendly_error(
+                "слишком большой текст — не больше 200 КБ."
+            )
+        # O_TRUNC не передаём: он обрезал бы файл ещё до fstat-проверки и мог
+        # испортить чужой inode за hardlink. Обрезаем уже проверенный fd.
+        fd = self._open_regular(target, os.O_WRONLY | os.O_CREAT)
+        try:
+            os.ftruncate(fd, 0)
+            view = memoryview(data)
+            while view:
+                written = os.write(fd, view)
+                view = view[written:]
+        except OSError:
+            return _friendly_error(
+                f"не получилось записать файл «{self._display(target)}»."
+            )
+        finally:
+            try:
+                os.close(fd)
+            except OSError:
+                pass
         return f"Записал в {self._display(target)}."
 
     def list_files(self, path: Any = ".") -> str:
@@ -331,9 +444,12 @@ class Toolbox:
             return "Папка пуста."
 
         lines = []
-        for entry in entries:
+        for entry in entries[:_MAX_LIST_ENTRIES]:
             name = entry.name + ("/" if entry.is_dir() else "")
             lines.append(name)
+        hidden = len(entries) - _MAX_LIST_ENTRIES
+        if hidden > 0:
+            lines.append(f"… и ещё {hidden}.")
         return "\n".join(lines)
 
     # --- Команды ------------------------------------------------------
@@ -557,13 +673,45 @@ class Toolbox:
         return True
 
     def _read_text_limited(self, file: Path) -> str | None:
-        """Прочитать небольшой текстовый файл. Бинарные и большие — пропустить."""
+        """Прочитать небольшой текстовый файл. Бинарные и большие — пропустить.
+
+        Открываем через :meth:`_open_regular`: проверка типа и ``st_nlink``
+        идёт уже по дескриптору, а ``O_NONBLOCK`` не даёт FIFO заблокировать
+        поиск. После открытия размер сверяем с ``fstat``.
+        """
+        # Симлинк внутри корня должен искаться: _iter_text_files уже проверил
+        # разрешённый путь, поэтому открываем именно цель (O_NOFOLLOW дальше
+        # страхует финальный компонент).
         try:
-            if file.stat().st_size > _MAX_FILE_BYTES:
+            target = file.resolve()
+        except (OSError, RuntimeError, ValueError):
+            return None
+        try:
+            target.relative_to(self.root)
+        except ValueError:
+            return None
+        try:
+            fd = self._open_regular(target, os.O_RDONLY)
+        except (OSError, ValueError):
+            return None
+        try:
+            st = os.fstat(fd)
+            if st.st_size > _MAX_FILE_BYTES:
                 return None
-            text = file.read_text(encoding="utf-8", errors="replace")
+            with os.fdopen(fd, "rb") as handle:
+                fd = -1
+                raw = handle.read(_MAX_FILE_BYTES + 1)
         except OSError:
             return None
+        finally:
+            if fd != -1:
+                try:
+                    os.close(fd)
+                except OSError:
+                    pass
+        if len(raw) > _MAX_FILE_BYTES:
+            return None
+        text = raw.decode("utf-8", errors="replace")
         if "\x00" in text:
             return None
         return text

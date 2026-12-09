@@ -46,7 +46,7 @@
 
 **Технический ландшафт (проверено):**
 - Чистый **Python stdlib**, без сторонних зависимостей; минимум Python 3.10+, CI на 3.11/3.12.
-- **177 unittest-тестов** (`tests/`) + **25 встроенных self-check** (`python start.py --selftest`).
+- **201 unittest-тест** (`tests/`) + **25 встроенных self-check** (`python start.py --selftest`).
 - CLI без argparse — ручной диспетчер (`start.py`). Модули в `teddy/`: `brain.py`,
   `tools.py`, `loop.py`, `memory.py`, `state.py`, `checks.py`, `config.py`,
   `doctor.py`, `report.py`, `ui.py`, `ascii.py`, `assets.py`, `render.py`.
@@ -285,10 +285,13 @@ image-gen→`chafa`/`ascii-image-converter` только для **референ
 
 ### 5.3 Прочие векторы из бэклога (PLAN §16)
 
-- **Безопасность песочницы (P1):** фазз-корпус `tests/test_sandbox_fuzz.py`
-  и чек-лист `docs/sandbox-review-checklist.md` добавлены 2026-12-09 (плюс 17
-  негативных тестов). Остаточные риски hardlink/TOCTOU/FIFO/лимитов известны
-  и не считаются закрытыми. Песочницу **нельзя ослаблять**.
+- **Безопасность песочницы (P1):** фазз-корпус `tests/test_sandbox_fuzz.py`,
+  hardening `tests/test_sandbox_hardening.py` и чек-лист
+  `docs/sandbox-review-checklist.md` (2026-12-09). Закрыты hardlink на
+  внешний inode, запись в FIFO/спецфайлы (проверка по дескриптору) и лимиты
+  чтения/записи/листинга/вывода. Остаточные риски — TOCTOU родительского
+  каталога/гонки hardlink и Windows-специфика — известны и не считаются
+  закрытыми. Песочницу **нельзя ослаблять**.
 - **Доступность и слабое железо (P1):** сделано 2026-12-09 — блок `display`,
   `--plain`, `NO_COLOR`, перенос строк по ширине, компактный баннер, инструкция
   в методичке; уровень 0 проверен на 40 колонках и 4 ГБ RAM без GPU.
