@@ -13,6 +13,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 QUESTS = ROOT / "quests"
 
+# Схема 0–12 намеренно зафиксирована. Новый уровень требует обновить этот
+# кортеж, checks.py и PLAN §16 — иначе тест поймает рассинхрон.
 EXPECTED = (
     (0, "00_start.md"),
     (1, "01_home.md"),

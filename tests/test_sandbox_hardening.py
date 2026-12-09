@@ -172,6 +172,19 @@ class ListSymlinksTest(SandboxHardeningBase):
         self.assertIn("inner.txt", result)
         self.assertNotIn("Папка пуста.", result)
 
+    def test_broken_symlink_is_handled(self) -> None:
+        # Битая цель снаружи не раскрывает имя; внутренняя битая ссылка видна.
+        self._make_symlink(
+            self.root / "outside-broken.txt", self.outside / "нет-такого.txt"
+        )
+        self._make_symlink(self.root / "inside-broken.txt", self.root / "nope.txt")
+        (self.root / "note.txt").write_text("рядом", encoding="utf-8")
+
+        result = self.toolbox.list_files(".")
+        self.assertNotIn("outside-broken.txt", result)
+        self.assertIn("inside-broken.txt", result)
+        self.assertIn("note.txt", result)
+
     def test_limit_and_suffix_count_visible_entries(self) -> None:
         # 250 обычных файлов + 3 внешние ссылки: лимит и «и ещё N.» — по видимым.
         many = self.root / "many"

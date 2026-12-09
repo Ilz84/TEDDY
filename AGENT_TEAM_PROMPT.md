@@ -46,7 +46,7 @@
 
 **Технический ландшафт (проверено):**
 - Чистый **Python stdlib**, без сторонних зависимостей; минимум Python 3.10+, CI на 3.11/3.12.
-- **278 unittest-тестов** (`tests/`) + **25 встроенных self-check** (`python start.py --selftest`).
+- **280 unittest-тестов** (`tests/`) + **25 встроенных self-check** (`python start.py --selftest`).
 - CLI без argparse — ручной диспетчер (`start.py`). Модули в `teddy/`: `brain.py`,
   `tools.py`, `loop.py`, `memory.py`, `state.py`, `checks.py`, `config.py`,
   `doctor.py`, `report.py`, `ui.py`, `ascii.py`, `assets.py`, `render.py`.
