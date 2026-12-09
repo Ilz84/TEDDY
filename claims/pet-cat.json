@@ -1,0 +1,14 @@
+{
+  "task_id": "pet-cat",
+  "owner": "pc1",
+  "pc_id": "pc1",
+  "branch": "agent/pc1/pet-cat",
+  "started_at": "2026-12-09T10:24:33Z",
+  "heartbeat_at": "2026-12-09T10:24:33Z",
+  "ttl_seconds": 7200,
+  "head": null,
+  "head_branch": null,
+  "progress": "",
+  "prev_owners": [],
+  "note": ""
+}
