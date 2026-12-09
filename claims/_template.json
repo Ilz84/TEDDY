@@ -1,0 +1,14 @@
+{
+  "task_id": "<task-id>",
+  "owner": "<pc-id-or-agent-id>",
+  "pc_id": "<pc-id>",
+  "branch": "agent/<pc-id>/<task-id>-<topic>",
+  "started_at": "YYYY-MM-DDTHH:MM:SSZ",
+  "heartbeat_at": "YYYY-MM-DDTHH:MM:SSZ",
+  "ttl_seconds": 1800,
+  "head": null,
+  "head_branch": null,
+  "progress": "",
+  "prev_owners": [],
+  "note": ""
+}

@@ -1,0 +1,35 @@
+name: claims-reap
+
+# Автоснятие просроченных лиз реестра задач (AGENT_TEAM_PROMPT.md §6.7).
+# Раз в 4 часа + ручной запуск.
+
+on:
+  schedule:
+    - cron: '0 */4 * * *'
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: claims-reap
+  cancel-in-progress: false
+
+jobs:
+  reap:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      PYTHONIOENCODING: utf-8
+      PYTHONUTF8: "1"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Reap expired leases
+        run: python tools/claim.py reap
