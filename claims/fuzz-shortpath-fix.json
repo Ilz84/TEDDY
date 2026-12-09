@@ -4,11 +4,11 @@
   "pc_id": "ilz84",
   "branch": "agent/ilz84/fuzz-shortpath-fix",
   "started_at": "2026-12-09T14:26:34Z",
-  "heartbeat_at": "2026-12-09T14:26:34Z",
+  "heartbeat_at": "2026-12-09T14:30:16Z",
   "ttl_seconds": 3600,
-  "head": null,
-  "head_branch": null,
-  "progress": "",
+  "head": "9a852cadf4e65d82e0088eef93e40ec564038e9b",
+  "head_branch": "agent/ilz84/fuzz-shortpath-fix",
+  "progress": "Исправлен setUp в test_sandbox_fuzz (resolve 8.3-пути); unittest 280 OK, selftest 25/25, doctor без fail; ветка запушена 9a852ca. Готово к squash-merge.",
   "prev_owners": [],
   "note": ""
 }
