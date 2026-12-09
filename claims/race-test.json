@@ -1,0 +1,14 @@
+{
+  "task_id": "race-test",
+  "owner": "pcA",
+  "pc_id": "pcA",
+  "branch": "agent/pcA/race-test",
+  "started_at": "2026-12-09T08:23:52Z",
+  "heartbeat_at": "2026-12-09T08:23:52Z",
+  "ttl_seconds": 120,
+  "head": null,
+  "head_branch": null,
+  "progress": "",
+  "prev_owners": [],
+  "note": ""
+}
