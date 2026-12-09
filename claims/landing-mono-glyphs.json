@@ -4,11 +4,11 @@
   "pc_id": "ilz84",
   "branch": "agent/ilz84/landing-mono-glyphs",
   "started_at": "2026-12-09T15:49:19Z",
-  "heartbeat_at": "2026-12-09T15:49:19Z",
+  "heartbeat_at": "2026-12-09T15:53:51Z",
   "ttl_seconds": 3600,
-  "head": null,
-  "head_branch": null,
-  "progress": "",
+  "head": "b629f0f34066645ddfe95ce6638a500ce483c8dc",
+  "head_branch": "agent/ilz84/landing-mono-glyphs",
+  "progress": "CSS-фикс выравнивания ASCII в обоих лендингах; все врата зелёные (build --check, 280 unittest, selftest 25/25, doctor); ветка запушена. Нужна визуальная приёмка владельца в браузере.",
   "prev_owners": [],
   "note": ""
 }
