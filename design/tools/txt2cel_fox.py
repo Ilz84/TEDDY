@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Конвертер кадров design/directions/fox → ассеты teddy-cel v1 (assets/pets/fox).
 
-Гибрид лисы (APPROVE fox·G0, 2026-12-09): baby/teen — A «Плюш» (рыжая
-адаптация), cryptic — C «Cursed-cute» (шов по хвосту, третий глаз в хвосте).
+«Лиса-молния» (APPROVE fox·G0 пересмотр, 2026-12-09): все стадии —
+направление B «Техно-неон» (после REJECT гибрида A+C на fox·G1).
 Источники (каталог design/directions/fox/):
   baby:    baby-static.txt (секции `=== stage · state ===`), baby-idle.txt (полоса)
   teen:    teen-static.txt, teen-idle.txt
@@ -41,7 +41,7 @@ OUT = ROOT / "assets" / "pets" / "fox"
 
 STAGES = ("baby", "teen", "cryptic")
 STATES = ("idle", "think", "tool", "success", "error", "levelup")
-HYBRID = {"baby": "A", "teen": "A", "cryptic": "C"}
+HYBRID = {"baby": "B", "teen": "B", "cryptic": "B"}
 
 # Задержки одиночных (статичных) кадров — art-bible §3.
 STATE_DELAY = {"think": 200, "tool": 150, "success": 300, "error": 100, "levelup": 120}
@@ -52,17 +52,25 @@ FX_CHARS = set("✦✧˚·?╱\\/[=]!*")
 SHADOW_ONLY = set(" ░")
 
 EYE_CHARS = set("◉–^∪✕▪▫◡◦")
+# Молния LED-панели: ╱ ╲ вокруг индикатора — ACCENT (вшитый зигзаг)
+BOLT_CHARS = set("╱╲")
 
-# Общая карта «символ → токен» (A и C).
+# Общая карта «символ → токен» (направление B).
 BASE_TOKENS = {
-    "(": "INK", ")": "INK", "'": "INK", "¸": "INK", ".": "INK",
-    "ω": "INK", "˙": "INK", "˚": "INK",
+    "(": "FUR", ")": "FUR", "'": "INK", ".": "INK", "˙": "INK",
+    "▽": "EYE", "⌄": "EYE", "╳": "EYE",
+    "┌": "FUR", "┐": "FUR", "└": "FUR", "┘": "FUR", "│": "FUR",
+    "┬": "FUR", "┴": "FUR", "├": "FUR", "┤": "FUR",
+    "─": "FUR", "╌": "FUR_DARK",
+    "╔": "FUR", "╗": "FUR", "╚": "FUR", "╝": "FUR", "║": "FUR", "═": "FUR",
     "▓": "FUR_DARK", "▒": "FUR_DARK", "░": "FUR_DARK",
     "▄": "FUR_DARK", "▙": "FUR_DARK", "▟": "FUR_DARK", "⌒": "FUR_DARK",
     "█": "FUR", "▀": "FUR", "▌": "FUR", "▐": "FUR", "▔": "FUR",
 }
-A_EXTRA = {"~": "ACCENT", "▂": "FUR_DARK"}  # грудка/кончик хвоста; подбородок
-C_EXTRA: dict[str, str] = {}  # cryptic идёт по BASE_TOKENS
+A_EXTRA = {"▂": "FUR_DARK"}
+C_EXTRA: dict[str, str] = {}
+# B_EXTRA: рамки-панели — FUR (уже в BASE), ╱╲ молнии — ACCENT (в char_token)
+B_EXTRA: dict[str, str] = {}
 
 
 def parse_sections(text: str) -> tuple[str, list[tuple[str, list[str]]]]:
@@ -107,17 +115,17 @@ def strip_body(lines: list[str]) -> list[str]:
 
 def char_token(ch: str, eye_row: bool, direction: str, stage: str,
                col: int, width: int, tail_row: bool) -> str | None:
+    if ch in BOLT_CHARS:
+        return "ACCENT"  # LED-молния панели
     if ch == "─":
-        return "EYE" if eye_row else "INK"
+        return "EYE" if eye_row else "FUR"
     if ch in EYE_CHARS:
-        if stage == "cryptic" and tail_row:
-            return "ACCENT"  # третий глаз в хвосте — единственное яркое пятно
         return "EYE"
     table = dict(BASE_TOKENS)
     if direction == "A":
         table.update(A_EXTRA)
     else:
-        table.update(C_EXTRA)
+        table.update(B_EXTRA)
     return table.get(ch)
 
 
@@ -126,10 +134,9 @@ def rows_to_zones(rows: list[str], direction: str, stage: str) -> list[dict]:
     zones: list[dict] = []
     width = max((len(r) for r in rows), default=0)
     for y, row in enumerate(rows):
-        tail_row = stage == "cryptic" and bool(re.search(r"[◉–]", row)) \
-            and y > 2  # ◉ ниже мордочки — глаз в хвосте
-        scarf_row = "▛" in row or "▜" in row  # хвост teen — кончик ACCENT
-        eye_row = any(ch in EYE_CHARS for ch in row) and not tail_row
+        tail_row = False
+        scarf_row = False
+        eye_row = any(ch in EYE_CHARS for ch in row)
         tokens: list[str | None] = []
         for x, ch in enumerate(row):
             if ch == " ":

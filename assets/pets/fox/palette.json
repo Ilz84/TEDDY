@@ -1,6 +1,6 @@
 {
   "pet": "fox",
-  "comment": "Палитра лисы TEDDY (гибрид fox·G0). База — направление A «Плюш» в рыжем исполнении (стадии baby/teen); стадия cryptic переопределяет токены из направления C «Cursed-cute» через stage_overrides. Урок мишки на G5 учтён: глаза сразу осветлены, чтобы не сливались с тёмным фоном. ansi16 — SGR-код цвета переднего плана (30–37 обычные, 90–97 яркие); mono — null, цвет сбрасывается, форма обязана читаться символами (asset-format.md §6).",
+  "comment": "Палитра лисы TEDDY «Лиса-молния» (направление B «Техно-неон», APPROVE fox·G0 пересмотр после REJECT гибрида на fox·G1). Все стадии — в неоне; cryptic отличается символами (помехи ░, погасшие LED ⌄), а не сменой палитры. ansi16 — SGR-код цвета переднего плана (30–37 обычные, 90–97 яркие); mono — null, цвет сбрасывается, форма обязана читаться символами (asset-format.md §6).",
   "ansi16_legend": {
     "30": "black",
     "31": "red",
@@ -14,111 +14,55 @@
   },
   "tokens": {
     "FUR": {
-      "truecolor": "#E08A3C",
-      "x256": 173,
-      "ansi16": "33",
+      "truecolor": "#22D3EE",
+      "x256": 45,
+      "ansi16": "36",
       "mono": null,
-      "role": "рыжий мех, тело (A) / оплывающее тело (C)",
-      "stage_overrides": {
-        "cryptic": {
-          "truecolor": "#D8CDEB",
-          "x256": 189,
-          "ansi16": "97",
-          "mono": null
-        }
-      }
+      "role": "корпус, рамки, визор (B)"
     },
     "FUR_DARK": {
-      "truecolor": "#B4622B",
-      "x256": 130,
-      "ansi16": "31",
+      "truecolor": "#0E7490",
+      "x256": 30,
+      "ansi16": "34",
       "mono": null,
-      "role": "затенение, внутренний мех (A) / оплывшие края (C)",
-      "stage_overrides": {
-        "cryptic": {
-          "truecolor": "#A79BC8",
-          "x256": 140,
-          "ansi16": "90",
-          "mono": null
-        }
-      }
+      "role": "приглушённые рамки, «выключенный» неон (B)"
     },
     "INK": {
-      "truecolor": "#5C3A1E",
-      "x256": 95,
-      "ansi16": "33",
+      "truecolor": "#155E75",
+      "x256": 24,
+      "ansi16": "34",
       "mono": null,
-      "role": "контур, мордочка, шов хвоста (A) / контур, тень контура (C)",
-      "stage_overrides": {
-        "cryptic": {
-          "truecolor": "#584A78",
-          "x256": 103,
-          "ansi16": "35",
-          "mono": null
-        }
-      }
+      "role": "тёмные линии корпуса, швы (B)"
     },
     "EYE": {
-      "truecolor": "#7A5C3E",
-      "x256": 95,
-      "ansi16": "90",
+      "truecolor": "#FDE047",
+      "x256": 226,
+      "ansi16": "93",
       "mono": null,
-      "role": "глаза (A) / глубокие глаза (C). Урок G5 мишки: цвет сразу осветлён (#2B1D14 на тёмном фоне сливался с фоном), проверен rgb_to_xterm/rgb_to_ansi",
-      "stage_overrides": {
-        "cryptic": {
-          "truecolor": "#5E5286",
-          "x256": 60,
-          "ansi16": "90",
-          "mono": null
-        }
-      }
+      "role": "LED-глаза, индикатор панели (B). Яркий жёлтый выбран сразу — на тёмном фоне не пропадает (урок G5 мишки)"
     },
     "ACCENT": {
-      "truecolor": "#FFF7EC",
-      "x256": 231,
-      "ansi16": "97",
+      "truecolor": "#F472B6",
+      "x256": 207,
+      "ansi16": "95",
       "mono": null,
-      "role": "белый кончик хвоста, грудка (A) / третий глаз в хвосте cryptic (C)",
-      "stage_overrides": {
-        "cryptic": {
-          "truecolor": "#9FF0D2",
-          "x256": 122,
-          "ansi16": "92",
-          "mono": null
-        }
-      }
+      "role": "LED-молния на панели, сигналы (B)"
     },
     "AURA": {
-      "truecolor": "#FFE9C9",
-      "x256": 229,
-      "ansi16": "37",
+      "truecolor": "#67E8F9",
+      "x256": 81,
+      "ansi16": "96",
       "mono": null,
-      "role": "искры, звёзды — эффект-слой движка (A) / ореол (C)",
-      "stage_overrides": {
-        "cryptic": {
-          "truecolor": "#F5EFFF",
-          "x256": 255,
-          "ansi16": "97",
-          "mono": null
-        }
-      }
+      "role": "сканлайны ░, блики, аура — эффект-слой движка (B)"
     },
     "SHADOW": {
-      "truecolor": "#8C8C8C",
-      "x256": 245,
+      "truecolor": "#334155",
+      "x256": 240,
       "ansi16": "90",
       "mono": null,
-      "role": "тень, шлейф — слои движка (A) / оторванная тень (C)",
-      "stage_overrides": {
-        "cryptic": {
-          "truecolor": "#4A4458",
-          "x256": 240,
-          "ansi16": "90",
-          "mono": null
-        }
-      }
+      "role": "тень, шлейф — слои движка (B)"
     }
   },
   "cascade": "truecolor → 256 → 16 → mono; терминал определяется по COLORTERM/TERM/stdout.tty (asset-format.md §6)",
-  "light_background_note": "На светлом фоне темнеет INK, AURA деградирует в INK; проверять превью на обоих фонах (art-bible §7)."
+  "light_background_note": "На светлом фоне темнеет INK, неон-циан тускнеет — обязательно превью на светлом фоне (art-bible §7, риск направления B)."
 }
