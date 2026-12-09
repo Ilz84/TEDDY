@@ -78,6 +78,7 @@ python tools/build_windows.py
 | `python start.py migrate` | обновить формат `state.json` (с бэкапом) |
 | `python start.py reset` | сбросить прогресс (с бэкапом, спросит подтверждение) |
 | `python start.py export` | сохранить прогресс и паспорт в `teddy_home/` |
+| `python start.py report папка` | статистика класса для учителя (файл в `teddy_home/`) |
 | `python start.py doctor` | проверить, что всё готово к игре |
 | `python start.py help` | справка |
 | `python start.py --selftest` | самопроверка проекта |
@@ -146,6 +147,7 @@ python teddy_home\hello.py      # Windows
 
 - **Методичка:** [docs/teacher-guide.md](docs/teacher-guide.md) — 9 занятий по 45 минут, без прав администратора, с планом на четверть и FAQ для родителей.
 - **Чек-лист для школы:** [docs/school-checklist.md](docs/school-checklist.md) — что проверить перед уроком.
+- **Статистика класса:** соберите `progress.json` учеников в папку и запустите `python start.py report папка` — оффлайн-таблица уровней и подсказок, без имён и сети.
 - **Приватность:** [PRIVACY.md](PRIVACY.md) — проект не собирает данные.
 - **Лицензии:** код — [MIT](LICENSE), контент — CC BY-SA 4.0.
 

@@ -37,6 +37,14 @@ from teddy.tools import TOOL_SCHEMAS, Toolbox  # noqa: E402
 from teddy.ascii import PET_KINDS, STAGE_NAMES, Pet, stage_for_level  # noqa: E402
 from teddy import ui  # noqa: E402
 from teddy.doctor import run_doctor  # noqa: E402
+from teddy.report import (  # noqa: E402
+    REPORT_FORMAT,
+    REPORT_SCHEMA_VERSION,
+    ProgressError,
+    build_report,
+    find_progress_files,
+    render_text,
+)
 
 NEXT_STEPS: dict[int, str] = {
     0: "Напиши Тедди что-нибудь в чате, а потом выполни: python start.py check",
@@ -98,6 +106,7 @@ HELP_TEXT = """TEDDY — твой ИИ-питомец.
   python start.py migrate     обновить формат state.json до новой версии
   python start.py reset       сбросить прогресс (сохранит state.json.bak)
   python start.py export      сохранить прогресс и паспорт в файл
+  python start.py report [папка]  статистика класса для учителя (файл в teddy_home/)
   python start.py doctor      проверить, что всё готово к игре
   python start.py --no-anim   без анимации (или TEDDY_ASCII=0)
   python start.py help        эта справка
@@ -683,6 +692,79 @@ def cmd_export(
 
     print("Экспорт прогресса: " + str(target))
     print("Паспорт питомца: " + str(passport))
+    return 0
+
+
+def cmd_report(
+    root: Path, source: str | None, out: str | None, as_json: bool
+) -> int:
+    """Собрать статистику класса по экспортированным progress.json."""
+    root_resolved = Path(root).resolve()
+
+    if source:
+        source_path = Path(source)
+        if not source_path.is_absolute():
+            source_path = root_resolved / source_path
+    else:
+        source_path = root_resolved
+    source_path = source_path.resolve()
+
+    files = find_progress_files([source_path])
+    if not files:
+        ui.info("не нашёл progress.json.")
+        print(
+            "Положи progress.json учеников в папку или укажи файл: "
+            "python start.py export"
+        )
+        return 1
+
+    base = source_path if source_path.is_dir() else source_path.parent
+    try:
+        report = build_report(files, base=base)
+    except ProgressError as exc:
+        print("Ошибка: " + str(exc))
+        return 1
+
+    if out:
+        target = Path(out)
+        if not target.is_absolute():
+            target = root_resolved / target
+    else:
+        name = "class-report.json" if as_json else "class-report.txt"
+        target = root_resolved / "teddy_home" / name
+
+    try:
+        target = target.resolve()
+        target.relative_to(root_resolved)
+    except (OSError, ValueError):
+        ui.error("можно сохранять только внутри папки проекта")
+        return 1
+
+    if as_json:
+        payload = {
+            "format": REPORT_FORMAT,
+            "schema_version": REPORT_SCHEMA_VERSION,
+            **report,
+        }
+        text = json.dumps(payload, ensure_ascii=False, indent=2)
+    else:
+        text = render_text(report)
+
+    try:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(text + "\n", encoding="utf-8")
+    except OSError:
+        ui.error(
+            "не получилось сохранить отчёт. Проверь, что папка проекта доступна."
+        )
+        return 1
+
+    if as_json:
+        print(f"Отчёт: {target} (учеников: {report['total']})")
+    else:
+        print(text)
+        print()
+        print("Отчёт: " + str(target))
     return 0
 
 
@@ -1363,6 +1445,27 @@ def main(argv: list[str]) -> int:
     if command in ("export", "экспорт"):
         out = args[2] if len(args) > 2 and not args[2].startswith("-") else None
         return cmd_export(ROOT, config, state, out)
+    if command in ("report", "отчёт", "отчет", "статистика"):
+        source = None
+        out = None
+        as_json = False
+        rest = args[2:]
+        index = 0
+        while index < len(rest):
+            item = rest[index]
+            if item in ("--out", "-o"):
+                if index + 1 >= len(rest):
+                    ui.error("после --out нужен путь к файлу")
+                    return 1
+                out = rest[index + 1]
+                index += 2
+                continue
+            if item == "--json":
+                as_json = True
+            elif not item.startswith("-") and source is None:
+                source = item
+            index += 1
+        return cmd_report(ROOT, source, out, as_json)
     if command in ("doctor", "доктор", "диагностика"):
         return cmd_doctor(ROOT, fix="--fix" in args)
     if command in ("help", "справка", "-h", "--help"):
