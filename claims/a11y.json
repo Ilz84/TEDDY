@@ -1,0 +1,14 @@
+{
+  "task_id": "a11y",
+  "owner": "ilz84",
+  "pc_id": "ilz84",
+  "branch": "agent/ilz84/a11y",
+  "started_at": "2026-12-09T09:44:41Z",
+  "heartbeat_at": "2026-12-09T09:44:41Z",
+  "ttl_seconds": 1800,
+  "head": null,
+  "head_branch": null,
+  "progress": "",
+  "prev_owners": [],
+  "note": ""
+}
