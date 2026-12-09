@@ -13,6 +13,55 @@ from pathlib import Path
 from typing import Any
 
 _MAX_MESSAGES = 200
+_MAX_MESSAGE_CHARS = 20_000
+_MAX_TOTAL_CHARS = 400_000
+_TRUNCATED_MARK = "… сообщение сокращено."
+
+
+def _message_length(message: dict) -> int:
+    """Длина текста сообщения без учёта служебных полей."""
+    content = message.get("content")
+    if isinstance(content, str):
+        return len(content)
+    if content is None:
+        return 0
+    return len(str(content))
+
+
+def _truncate_content(content: str) -> str:
+    """Обрезать слишком длинный текст и оставить понятную пометку.
+
+    Пометка входит в лимит: после обрезки длина не превышает
+    ``_MAX_MESSAGE_CHARS``.
+    """
+    if len(content) > _MAX_MESSAGE_CHARS:
+        keep = _MAX_MESSAGE_CHARS - len(_TRUNCATED_MARK)
+        return content[:keep] + _TRUNCATED_MARK
+    return content
+
+
+def _limit_messages(messages: list[dict]) -> list[dict]:
+    """Применить лимиты к истории: длина текста, число и общий объём."""
+    for message in messages:
+        content = message.get("content")
+        if isinstance(content, str):
+            message["content"] = _truncate_content(content)
+        elif content is not None:
+            message["content"] = _truncate_content(str(content))
+
+    if len(messages) > _MAX_MESSAGES:
+        del messages[:-_MAX_MESSAGES]
+
+    total = sum(_message_length(message) for message in messages)
+    while messages and total > _MAX_TOTAL_CHARS:
+        total -= _message_length(messages.pop(0))
+
+    # Не оставляем ответ инструмента без вызвавшего его сообщения ассистента:
+    # иначе «мозг» получает историю, на которую не может ответить.
+    while messages and messages[0].get("role") == "tool":
+        messages.pop(0)
+
+    return messages
 
 
 class Memory:
@@ -42,7 +91,9 @@ class Memory:
 
         messages = data.get("messages")
         if isinstance(messages, list):
-            self.messages = [item for item in messages if isinstance(item, dict)]
+            self.messages = _limit_messages(
+                [item for item in messages if isinstance(item, dict)]
+            )
 
         facts = data.get("facts")
         if isinstance(facts, dict):
@@ -69,9 +120,9 @@ class Memory:
         message: dict[str, Any] = {"role": str(role), "content": str(content)}
         for key, value in extra.items():
             message[str(key)] = value
+        message["content"] = _truncate_content(message["content"])
         self.messages.append(message)
-        if len(self.messages) > _MAX_MESSAGES:
-            self.messages = self.messages[-_MAX_MESSAGES:]
+        self.messages = _limit_messages(self.messages)
 
     def history(self) -> list[dict]:
         """Вернуть копию истории сообщений."""

@@ -436,17 +436,29 @@ class Toolbox:
                 i18n.tr("tools.list.failed", path=self._display(target))
             )
 
-        if not entries:
+        visible = [entry for entry in entries if self._visible_entry(entry)]
+        if not visible:
             return i18n.tr("tools.list.empty")
 
         lines = []
-        for entry in entries[:_MAX_LIST_ENTRIES]:
+        for entry in visible[:_MAX_LIST_ENTRIES]:
             name = entry.name + ("/" if entry.is_dir() else "")
             lines.append(name)
-        hidden = len(entries) - _MAX_LIST_ENTRIES
+        hidden = len(visible) - _MAX_LIST_ENTRIES
         if hidden > 0:
             lines.append(i18n.tr("tools.list.more", count=hidden))
         return "\n".join(lines)
+
+    def _visible_entry(self, entry: Path) -> bool:
+        """Показывать ли запись в листинге: symlink наружу — скрыть."""
+        if not entry.is_symlink():
+            return True
+        try:
+            resolved = entry.resolve()
+            resolved.relative_to(self.root)
+        except (OSError, RuntimeError, ValueError):
+            return False
+        return True
 
     # --- Команды ------------------------------------------------------
 
