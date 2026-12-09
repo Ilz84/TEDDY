@@ -48,7 +48,10 @@ STATE_DELAY = {"think": 200, "tool": 150, "success": 300, "error": 100, "levelup
 IDLE_DELAY_FALLBACK = {"A": 300, "C": 320}  # если в шапке нет «delay N мс»
 
 # fx-слой движка: из тела вырезается.
-FX_CHARS = set("✦✧˚·?╱\\/[=]!*")
+# У лисы ╱ — часть LED-молнии на панели (тело), fx-слой использует ╱ отдельно
+# только в txt рядом с «?»; молния внутри рамок не вырезается, поэтому ╱
+# исключён из FX_CHARS, но строки с «? ╱» чистятся по позиции «?» ниже.
+FX_CHARS = set("✦✧˚·?\\/[=]!*")
 SHADOW_ONLY = set(" ░")
 
 EYE_CHARS = set("◉–^∪✕▪▫◡◦")
@@ -103,10 +106,22 @@ def trim(lines: list[str]) -> list[str]:
 
 
 def strip_body(lines: list[str]) -> list[str]:
-    """Вырезать fx-символы и строки-тени; убрать пустые крайние строки."""
+    """Вырезать fx-символы и строки-тени; убрать пустые крайние строки.
+
+    «?» — fx-слой движка. ╱ на строке с «?» или сразу под ней — хвост
+    вопроса (fx, вырезается). ╱ внутри рамок-панелей (строка имеет ╔/║/╚)
+    — LED-молния, тело, сохраняется.
+    """
     out: list[str] = []
+    question_above = False
     for line in lines:
-        cleaned = "".join(ch for ch in line if ch not in FX_CHARS).rstrip()
+        inside_panel = any(ch in line for ch in "╔║╚╗╝═")
+        drop_slash = ("?" in line or question_above) and not inside_panel
+        cleaned = "".join(
+            ch for ch in line
+            if ch not in FX_CHARS and not (drop_slash and ch == "╱")
+        ).rstrip()
+        question_above = "?" in line
         if cleaned and set(cleaned) <= SHADOW_ONLY:
             continue  # строка-тень — слой движка
         out.append(cleaned)
