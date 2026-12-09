@@ -230,7 +230,9 @@ class SearchSandboxSymlinkTest(unittest.TestCase):
             self.skipTest("симлинки недоступны на этой платформе")
 
     def test_symlink_outside_root_is_not_read(self) -> None:
-        result = Toolbox(self.proj).run("search_files", {"query": "СЕКРЕТНОЕСЛОВО"})
+        # Запрос короче секрета: сообщение «ничего не нашёл» эхом содержит
+        # запрос, поэтому проверяем, что наружу не утекло полное содержимое.
+        result = Toolbox(self.proj).run("search_files", {"query": "СЕКРЕТ"})
         self.assertIn("Ничего не нашёл", result)
         self.assertNotIn("СЕКРЕТНОЕСЛОВО", result)
 

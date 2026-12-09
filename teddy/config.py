@@ -24,7 +24,39 @@ DEFAULT_CONFIG: dict = {
         "character": "дружелюбный",
         "favorite": "",
     },
+    "display": {
+        "color": "auto",
+        "animation": "auto",
+        "glyphs": "auto",
+    },
 }
+
+# Допустимые значения настроек вывода. Всё остальное нормализуется в auto.
+_DISPLAY_VALUES: dict[str, set[str]] = {
+    "color": {"auto", "mono", "16", "256", "truecolor"},
+    "animation": {"auto", "off"},
+    "glyphs": {"auto", "ascii"},
+}
+
+
+def normalize_display(value) -> dict:
+    """Привести настройки вывода к безопасному виду.
+
+    Возвращает словарь с ключами color/animation/glyphs. Неизвестные или
+    нестроковые значения заменяются на ``auto``. Никогда не бросает
+    исключений — конфиг может быть каким угодно.
+    """
+    result = dict(DEFAULT_CONFIG["display"])
+    if not isinstance(value, dict):
+        return result
+    for key, allowed in _DISPLAY_VALUES.items():
+        raw = value.get(key)
+        if not isinstance(raw, str):
+            continue
+        token = raw.strip().lower()
+        if token in allowed:
+            result[key] = token
+    return result
 
 
 def load_config(root: Path) -> dict:
@@ -56,6 +88,9 @@ def load_config(root: Path) -> dict:
             if key in persona:
                 merged[key] = persona[key]
         config["persona"] = merged
+
+    if isinstance(data, dict) and "display" in data:
+        config["display"] = normalize_display(data.get("display"))
 
     return config
 
