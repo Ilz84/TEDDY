@@ -84,7 +84,10 @@ def is_expired(claim, now=None, default_ttl=DEFAULT_TTL) -> bool:
     if not stamp:
         return True
     raw = claim.get("ttl_seconds")
-    ttl = default_ttl if raw is None else int(raw)
+    try:
+        ttl = default_ttl if raw is None else int(raw)
+    except (ValueError, TypeError):
+        return True
     if ttl <= 0:
         return True
     try:
@@ -93,12 +96,14 @@ def is_expired(claim, now=None, default_ttl=DEFAULT_TTL) -> bool:
         return True
 
 
-def decide(existing, owner, now=None) -> str:
+def decide(existing, owner, now=None, force=False) -> str:
     """'free' | 'held_by_self' | 'held_by_other' для запроса владельца ``owner``."""
     if not existing:
         return "free"
     if existing.get("owner") == owner:
         return "held_by_self"
+    if force:
+        return "free"
     if is_expired(existing, now):
         return "free"
     return "held_by_other"
@@ -167,8 +172,18 @@ def ref_sha(cwd, ref):
 
 
 def fetch(cwd, remote, branch):
-    """Обновить remote-ref. Вернуть sha ветки или None, если ветки нет."""
-    git(["fetch", "--quiet", remote, branch], cwd, check=False)
+    """Обновить remote-ref. Вернуть sha ветки или None, если ветки нет.
+
+    Сетевые и прочие сбои (кроме «ветки нет») поднимают ``GitError`` — чтобы
+    вызывающий код не работал по устаревшему remote-ref (см. §6.7, P0-1).
+    """
+    proc = git(["fetch", "--quiet", remote, branch], cwd, check=False)
+    if proc.returncode != 0:
+        err = proc.stderr.strip()
+        low = err.lower()
+        if "couldn't find remote ref" in low or "could not find remote ref" in low:
+            return None
+        raise GitError(f"git fetch {remote} {branch} -> rc={proc.returncode}: {err}")
     return ref_sha(cwd, remote_ref(remote, branch))
 
 
@@ -234,9 +249,29 @@ def push(cwd, remote, branch, commit):
     return proc.returncode == 0, proc.stderr.strip()
 
 
+def _is_contention(err: str) -> bool:
+    """Отказ push из-за гонки (non-fast-forward), а не сетевой/прочей ошибки.
+
+    Классифицировать важно: только гонку ретраим и трактуем как «занято»;
+    сетевой сбой должен быть честной ошибкой, а не «HELD_BY_OTHER» (P0-1).
+    """
+    e = (err or "").lower()
+    return ("non-fast-forward" in e or "fetch first" in e
+            or "[rejected]" in e or "failed to push some refs" in e)
+
+
 # --- операции ---------------------------------------------------------------
 
+def _valid_task_id(task_id):
+    """poka-yoke: task-id не должен быть путём (иначе запись ушла бы мимо claims/)."""
+    return (isinstance(task_id, str) and bool(task_id) and task_id not in (".", "..")
+            and "/" not in task_id and "\\" not in task_id
+            and not task_id.startswith("_"))
+
+
 def _claim_path(config, task_id):
+    if not _valid_task_id(task_id):
+        raise ValueError(f"недопустимый task-id: {task_id!r}")
     return f"{config['dir']}/{task_id}.json"
 
 
@@ -252,16 +287,21 @@ def op_init(args):
     cwd = repo_root(os.getcwd())
     cfg = _config(args)
     ref = remote_ref(cfg["remote"], cfg["branch"])
-    if ref_sha(cwd, ref):
+    base = fetch(cwd, cfg["remote"], cfg["branch"])
+    if base or ref_sha(cwd, ref):
         print(f"Ветка {cfg['branch']} уже существует.")
         return RC_OK
     new = commit_with_change(cwd, None, message=f"init: {cfg['branch']} registry")
     ok, err = push(cwd, cfg["remote"], cfg["branch"], new)
-    if not ok:
-        print(f"Не удалось создать ветку: {err}", file=sys.stderr)
-        return RC_ERROR
-    print(f"Ветка {cfg['branch']} создана.")
-    return RC_OK
+    if ok:
+        print(f"Ветка {cfg['branch']} создана.")
+        return RC_OK
+    if _is_contention(err):
+        # гонка двух init — ветку уже создал другой ПК, это не ошибка
+        print(f"Ветка {cfg['branch']} уже существует.")
+        return RC_OK
+    print(f"Не удалось создать ветку: {err}", file=sys.stderr)
+    return RC_ERROR
 
 
 def _print_resume(claim):
@@ -294,15 +334,10 @@ def _claim_like(args, force):
         if base:
             raw = read_file(cwd, remote_ref(cfg["remote"], cfg["branch"]), path)
             if raw:
-                try:
-                    existing = json.loads(raw)
-                except ValueError:
-                    existing = None
-        if existing:
-            same_owner = existing.get("owner") == args.owner
-            if not same_owner and not is_expired(existing) and not force:
-                print(f"HELD_BY_OTHER {args.task}: {existing.get('owner')}")
-                return RC_HELD
+                existing = _safe_json(raw)
+        if decide(existing, args.owner, force=force) == "held_by_other":
+            print(f"HELD_BY_OTHER {args.task}: {existing.get('owner')}")
+            return RC_HELD
         default_branch = (existing or {}).get("branch") or f"agent/{args.owner}/{args.task}"
         branch_name = args.branch_name or default_branch
         claim = build_claim(
@@ -314,12 +349,15 @@ def _claim_like(args, force):
             cwd, base, add={path: json.dumps(claim, ensure_ascii=False, indent=2) + "\n"},
             message=f"{'takeover' if existing else 'claim'} {args.task} by {args.owner}",
         )
-        ok, _ = push(cwd, cfg["remote"], cfg["branch"], new)
+        ok, err = push(cwd, cfg["remote"], cfg["branch"], new)
         if ok:
             verb = "TAKEN_OVER" if existing else "CLAIMED"
             print(f"{verb} {args.task} by {args.owner}")
             _print_resume(claim)
             return RC_OK
+        if not _is_contention(err):
+            print(f"Ошибка push: {err}", file=sys.stderr)
+            return RC_ERROR
     print(f"CONTENDED {args.task}: не удалось взять за {MAX_RETRY} попыток", file=sys.stderr)
     return RC_HELD
 
@@ -338,15 +376,21 @@ def _mutate_owned(args, mutate, message):
         if not raw:
             print(f"Задача {args.task} не найдена", file=sys.stderr)
             return RC_ERROR
-        data = json.loads(raw)
+        data = _safe_json(raw)
+        if data is None:
+            print(f"Запись {args.task} повреждена — обнови вручную", file=sys.stderr)
+            return RC_ERROR
         if data.get("owner") != args.owner:
             print(f"Задача {args.task} принадлежит {data.get('owner')}", file=sys.stderr)
             return RC_ERROR
         add, remove = mutate(data)
         new = commit_with_change(cwd, base, add=add, remove=remove, message=message)
-        ok, _ = push(cwd, cfg["remote"], cfg["branch"], new)
+        ok, err = push(cwd, cfg["remote"], cfg["branch"], new)
         if ok:
             return RC_OK
+        if not _is_contention(err):
+            print(f"Ошибка push: {err}", file=sys.stderr)
+            return RC_ERROR
     print(f"CONTENDED {args.task}", file=sys.stderr)
     return RC_ERROR
 
@@ -354,13 +398,24 @@ def _mutate_owned(args, mutate, message):
 def op_heartbeat(args):
     cwd = repo_root(os.getcwd())
     branch, sha = current_ref(cwd)
+    # Чекпоинт полезен только если коммит достижим на remote (иначе перехватчик
+    # не найдёт head). Проверяем достижимость и предупреждаем (P0-2).
+    reachable = False
+    if sha and branch:
+        pf = git(["fetch", "--quiet", args.remote, branch], cwd, check=False)
+        if pf.returncode == 0:
+            anc = git(["merge-base", "--is-ancestor", sha, f"{args.remote}/{branch}"],
+                      cwd, check=False)
+            reachable = anc.returncode == 0
+    if sha and not reachable:
+        print("ПРЕДУПРЕЖДЕНИЕ: HEAD не найден на remote-ветке — запуши ветку, "
+              "иначе чекпоинт не поможет перехвату.", file=sys.stderr)
 
     def mutate(data):
         data["heartbeat_at"] = now_utc()
-        if sha:
+        if sha and reachable:
             data["head"] = sha
-            if branch:
-                data["head_branch"] = branch
+            data["head_branch"] = branch
         if getattr(args, "progress", None):
             data["progress"] = args.progress
         return {_claim_path(_config(args), args.task):
@@ -368,7 +423,7 @@ def op_heartbeat(args):
 
     rc = _mutate_owned(args, mutate, f"heartbeat {args.task} by {args.owner}")
     if rc == RC_OK:
-        print(f"HEARTBEAT {args.task} head={sha or '-'}")
+        print(f"HEARTBEAT {args.task} head={sha if reachable else '-'}")
     return rc
 
 
@@ -391,7 +446,10 @@ def op_status(args):
     if not raw:
         print(f"{args.task}: свободна")
         return RC_OK
-    data = json.loads(raw)
+    data = _safe_json(raw)
+    if data is None:
+        print(f"{args.task}: запись повреждена", file=sys.stderr)
+        return RC_ERROR
     state = "просрочена" if is_expired(data) else "занята"
     print(f"{args.task}: {state} — owner={data.get('owner')} "
           f"heartbeat={data.get('heartbeat_at')} ttl={data.get('ttl_seconds')}")
@@ -418,7 +476,7 @@ def op_list(args):
     for c in sorted(claims, key=lambda x: x.get("task_id", "")):
         flag = " [просрочена]" if is_expired(c) else ""
         extra = ""
-        if c.get("head"):
+        if isinstance(c.get("head"), str):
             extra = f" head={c['head'][:8]}"
         if c.get("progress"):
             extra += f" «{c['progress']}»"
@@ -440,17 +498,21 @@ def op_reap(args):
         stale = []
         for name in names:
             data = _safe_json(read_file(cwd, ref, name) or "")
-            if data and is_expired(data, default_ttl=args.ttl or DEFAULT_TTL):
+            ttl = args.ttl if args.ttl is not None else DEFAULT_TTL
+            if data and is_expired(data, default_ttl=ttl):
                 stale.append(name)
         if not stale:
             print("Просроченных лиз нет.")
             return RC_OK
         new = commit_with_change(cwd, base, remove=stale,
                                  message=f"reap {len(stale)} expired claim(s)")
-        ok, _ = push(cwd, cfg["remote"], cfg["branch"], new)
+        ok, err = push(cwd, cfg["remote"], cfg["branch"], new)
         if ok:
             print(f"Снято просроченных: {len(stale)}")
             return RC_OK
+        if not _is_contention(err):
+            print(f"Ошибка push: {err}", file=sys.stderr)
+            return RC_ERROR
     print("CONTENDED reap", file=sys.stderr)
     return RC_ERROR
 
@@ -531,6 +593,9 @@ def main(argv=None):
         return HANDLERS[args.cmd](args)
     except GitError as exc:
         print(f"Ошибка git: {exc}", file=sys.stderr)
+        return RC_ERROR
+    except ValueError as exc:
+        print(f"Ошибка: {exc}", file=sys.stderr)
         return RC_ERROR
 
 

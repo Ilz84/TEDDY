@@ -70,6 +70,22 @@ class PureLogicTest(unittest.TestCase):
         claims = MOD.parse_claims(files)
         self.assertEqual([c["task_id"] for c in claims], ["a"])
 
+    def test_decide_force(self):
+        now = MOD.now_utc()
+        other = MOD.build_claim("t", "other", "other", "b", 1800, now=now)
+        self.assertEqual(MOD.decide(other, "me", now), "held_by_other")
+        self.assertEqual(MOD.decide(other, "me", now, force=True), "free")
+
+    def test_is_contention(self):
+        self.assertTrue(MOD._is_contention("! [rejected] claims -> claims (non-fast-forward)"))
+        self.assertTrue(MOD._is_contention("failed to push some refs to 'origin'"))
+        self.assertFalse(MOD._is_contention("fatal: unable to access 'https://...': Could not resolve host"))
+        self.assertFalse(MOD._is_contention(""))
+
+    def test_is_expired_bad_ttl_does_not_crash(self):
+        claim = {"owner": "o", "heartbeat_at": MOD.now_utc(), "ttl_seconds": "abc"}
+        self.assertTrue(MOD.is_expired(claim))
+
 
 @unittest.skipUnless(GIT, "git не найден в PATH")
 class IntegrationTest(unittest.TestCase):
@@ -171,6 +187,68 @@ class IntegrationTest(unittest.TestCase):
         self.assertIn("A", data["prev_owners"])
         self.assertEqual(data["progress"], "half done")
         self.assertEqual(len(data["head"]), 40)
+
+    def test_init_is_idempotent(self):
+        self.assertEqual(self.claim(self.A, "init").returncode, 0)
+        again = self.claim(self.A, "init")
+        self.assertEqual(again.returncode, 0)
+        self.assertEqual(self.claim(self.B, "init").returncode, 0)
+
+    def test_takeover_force_on_live_lease(self):
+        self.assertEqual(self.claim(self.A, "init").returncode, 0)
+        self.assertEqual(self.claim(self.A, "claim", "t8", "--owner", "A").returncode, 0)
+        # живая лиза, без --force перехват запрещён
+        self.assertEqual(self.claim(self.B, "takeover", "t8", "--owner", "B").returncode, 2)
+        forced = self.claim(self.B, "takeover", "t8", "--owner", "B", "--force")
+        self.assertEqual(forced.returncode, 0, forced.stderr)
+        data = self.remote_claim("t8")
+        self.assertEqual(data["owner"], "B")
+        self.assertIn("A", data["prev_owners"])
+
+    def test_invalid_task_id_rejected(self):
+        self.assertEqual(self.claim(self.A, "init").returncode, 0)
+        bad = self.claim(self.A, "claim", "../evil", "--owner", "A")
+        self.assertEqual(bad.returncode, 1)
+
+    def test_unreachable_remote_is_error_not_held(self):
+        # сетевой/адресный сбой не должен выдаваться за «задача занята» (P0-1)
+        subprocess.run([GIT, "-C", str(self.A), "remote", "set-url", "origin",
+                        str(Path(self.tmp) / "missing.git")], check=True)
+        proc = self.claim(self.A, "claim", "t9", "--owner", "A")
+        self.assertEqual(proc.returncode, 1)
+        self.assertNotIn("HELD_BY_OTHER", proc.stdout)
+        self.assertNotIn("CLAIMED", proc.stdout)
+
+    def remote_write_file(self, path, text):
+        env = dict(os.environ)
+        env.setdefault("GIT_AUTHOR_NAME", "t")
+        env.setdefault("GIT_AUTHOR_EMAIL", "t@teddy.local")
+        env.setdefault("GIT_COMMITTER_NAME", "t")
+        env.setdefault("GIT_COMMITTER_EMAIL", "t@teddy.local")
+
+        def g(*a, input=None):
+            return subprocess.run([GIT, "--git-dir", str(self.remote), *a],
+                                  input=input, capture_output=True, text=True,
+                                  encoding="utf-8", errors="replace", env=env)
+
+        head = g("rev-parse", "--verify", "--quiet", "refs/heads/claims").stdout.strip()
+        g("read-tree", f"{head}^{{tree}}" if head else "--empty")
+        blob = g("hash-object", "-w", "--stdin", input=text).stdout.strip()
+        g("update-index", "--add", "--cacheinfo", f"100644,{blob},{path}")
+        tree = g("write-tree").stdout.strip()
+        msg = ["commit-tree", tree, "-m", "test write"]
+        if head:
+            msg += ["-p", head]
+        commit = g(*msg).stdout.strip()
+        g("update-ref", "refs/heads/claims", commit)
+
+    def test_malformed_claim_does_not_crash_status_or_list(self):
+        self.assertEqual(self.claim(self.A, "init").returncode, 0)
+        self.remote_write_file("claims/t10.json", "{not json")
+        self.assertEqual(self.claim(self.A, "status", "t10").returncode, 1)
+        listing = self.claim(self.A, "list")
+        self.assertEqual(listing.returncode, 0)
+        self.assertNotIn("t10", listing.stdout)
 
 
 if __name__ == "__main__":
