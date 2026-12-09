@@ -1,4 +1,4 @@
-English | [Русский](README.md)
+English | [Русский](README.md) | [Website](https://ilz84.github.io/TEDDY/index.en.html)
 
 # TEDDY — grow your own AI helper
 
@@ -6,10 +6,10 @@ TEDDY is a "starter": a minimal working AI pet that a school student aged 11–1
 
 Levels 0–9 are ready today: the full path from the first command to a personal agent with a brain, tools, memory, character, and a pet passport. What comes next is an **optional continuation** (levels 10–12): Teddy remembers facts about you, searches through its own files, and solves a task with several tools at once. After that, you can keep growing it yourself — adding tools and new skills.
 
-**Project showcase:** [docs/index.en.html](docs/index.en.html) — a one-page landing with a live ASCII animation of the pet.
+**Project site:** <https://ilz84.github.io/TEDDY/index.en.html> — a one-page landing with a live ASCII animation of the pet. Local copy: [docs/index.en.html](docs/index.en.html).
 
 <p align="center">
-  <a href="docs/index.en.html"><img src="docs/screenshot.svg" alt="Teddy in the terminal: a smiling bear cub next to its teen and cryptic stages; levels 0–9" width="760"></a>
+  <a href="https://ilz84.github.io/TEDDY/index.en.html"><img src="docs/screenshot.svg" alt="Teddy in the terminal: a smiling bear cub next to its teen and cryptic stages; levels 0–9" width="760"></a>
 </p>
 
 ## Quick start
@@ -31,8 +31,8 @@ on the computer, and you can always close the window and start again.
 ### You downloaded the zip — what next
 
 1. Open the project page: <https://github.com/Ilz84/TEDDY> and click
-   **Code → Download ZIP**. If the link does not open (the repository may be
-   private), ask your teacher or another adult for the archive.
+   **Code → Download ZIP**. If the link does not open, ask your teacher or
+   another adult for the archive.
 2. Right-click the downloaded file → **"Extract All…"**.
    On a phone, long-press the archive in the Files app → **"Extract"**.
 3. Open the folder that contains `start.bat` and `start.py`. If the archive
