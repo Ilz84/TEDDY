@@ -1,0 +1,14 @@
+{
+  "task_id": "ascii-font-fit",
+  "owner": "ilz84",
+  "pc_id": "ilz84",
+  "branch": "agent/ilz84/ascii-font-fit",
+  "started_at": "2026-12-09T16:43:14Z",
+  "heartbeat_at": "2026-12-09T16:43:14Z",
+  "ttl_seconds": 1800,
+  "head": null,
+  "head_branch": null,
+  "progress": "",
+  "prev_owners": [],
+  "note": ""
+}
