@@ -1,0 +1,14 @@
+{
+  "task_id": "fox-assets",
+  "owner": "main-pc",
+  "pc_id": "main-pc",
+  "branch": "agent/main-pc/fox-assets-fox-pet",
+  "started_at": "2026-12-09T16:30:08Z",
+  "heartbeat_at": "2026-12-09T16:30:08Z",
+  "ttl_seconds": 1800,
+  "head": null,
+  "head_branch": null,
+  "progress": "",
+  "prev_owners": [],
+  "note": ""
+}
