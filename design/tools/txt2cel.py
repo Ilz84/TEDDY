@@ -8,7 +8,8 @@
 
 Тело-ассет не содержит тень и fx (asset-format.md §2): строки-тени
 (только ░ и пробелы) и fx-символы (✦ ✧ ˚ · ? ╱ \\ / [ ] = ! *) вырезаются —
-тень/шлейф/испы рисует движок.
+тень/шлейф/испы рисует движок. Исключение: у кота (cat-*) ``╱`` — это левое
+ухо (``╱▔╲``), поэтому для направлений cat-* ``╱`` НЕ вырезается.
 
 fg-зоны: эвристика «символ → токен» + прогон одинаковых токенов в строке
 слипается в прямоугольники {x, y, w, h, t}. Особые правила:
@@ -35,11 +36,26 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 DIRS = ROOT / "design" / "directions"
-OUT = ROOT / "assets" / "pets" / "bear"
+PET_DEFAULT = "bear"
+PETS = ("bear", "cat")
 
 STAGES = ("baby", "teen", "cryptic")
 STATES = ("idle", "think", "tool", "success", "error", "levelup")
-HYBRID = {"baby": "A", "teen": "A", "cryptic": "C"}
+# Гибрид по питомцу: baby/teen — «Плюш», cryptic — «Cursed-cute».
+# У кота свои каталоги направлений: cat-A / cat-C.
+HYBRID = {
+    "bear": {"baby": "A", "teen": "A", "cryptic": "C"},
+    "cat": {"baby": "cat-A", "teen": "cat-A", "cryptic": "cat-C"},
+}
+
+
+def style_of(direction: str) -> str:
+    """Стиль направления без префикса питомца: «cat-A» → «A»."""
+    return direction.rsplit("-", 1)[-1]
+
+
+def out_dir(pet: str = PET_DEFAULT) -> Path:
+    return ROOT / "assets" / "pets" / pet
 
 # Задержки одиночных (статичных) кадров — art-bible §3.
 STATE_DELAY = {"think": 200, "tool": 150, "success": 300, "error": 100, "levelup": 120}
@@ -48,6 +64,19 @@ IDLE_DELAY_FALLBACK = {"A": 300, "C": 320}  # если в шапке нет «de
 # fx-слой движка: из тела вырезается.
 FX_CHARS = set("✦✧˚·?╱\\/[=]!*")
 SHADOW_ONLY = set(" ░")
+
+
+def fx_chars(direction: str) -> set[str]:
+    """Набор вырезаемых fx-символов для направления.
+
+    Для мишки — прежний набор. Для кота (направления ``cat-*``) тот же набор,
+    НО без ``╱``: у кота ``╱`` — левое ухо (``╱▔╲``), а не fx, и вырезать его
+    нельзя (иначе силуэт асимметричен: правый ``╲`` остаётся). Остальные fx
+    (✦ ✧ ˚ · ? \\ / [ = ] ! *, включая ``╲``) вырезаются как прежде.
+    """
+    if direction.startswith("cat"):
+        return FX_CHARS - {"╱"}
+    return set(FX_CHARS)
 
 EYE_CHARS = set("◉–^∪✕▪▫◡◦")
 
@@ -91,11 +120,12 @@ def trim(lines: list[str]) -> list[str]:
     return lines
 
 
-def strip_body(lines: list[str]) -> list[str]:
-    """Вырезать fx-символы и строки-тени; убрать пустые крайние строки."""
+def strip_body(lines: list[str], fx: set[str]) -> list[str]:
+    """Вырезать fx-символы (набор зависит от направления) и строки-тени;
+    убрать пустые крайние строки."""
     out: list[str] = []
     for line in lines:
-        cleaned = "".join(ch for ch in line if ch not in FX_CHARS).rstrip()
+        cleaned = "".join(ch for ch in line if ch not in fx).rstrip()
         if cleaned and set(cleaned) <= SHADOW_ONLY:
             continue  # строка-тень — слой движка
         out.append(cleaned)
@@ -104,14 +134,15 @@ def strip_body(lines: list[str]) -> list[str]:
 
 def char_token(ch: str, eye_row: bool, direction: str, stage: str,
                col: int, width: int) -> str | None:
+    style = style_of(direction)
     if ch == "─":
         return "EYE" if eye_row else "INK"
     if ch in EYE_CHARS:
-        if direction == "C" and stage == "cryptic" and col == width // 2:
+        if style == "C" and stage == "cryptic" and col == width // 2:
             return "ACCENT"  # третий глаз — единственное яркое пятно
         return "EYE"
     table = dict(BASE_TOKENS)
-    if direction == "A":
+    if style == "A":
         table.update(A_EXTRA)
     return table.get(ch)
 
@@ -152,7 +183,7 @@ def pad_strip(frames: list[list[str]]) -> tuple[int, int, list[list[str]]]:
     return w, h, padded
 
 
-def build_asset(direction: str, stage: str, state: str, loop: bool,
+def build_asset(pet: str, direction: str, stage: str, state: str, loop: bool,
                 frames_rows: list[list[str]], delays: list[int]) -> dict:
     w, h, padded = pad_strip(frames_rows)
     frames = [
@@ -162,7 +193,7 @@ def build_asset(direction: str, stage: str, state: str, loop: bool,
     return {
         "format": "teddy-cel",
         "version": 1,
-        "pet": "bear",
+        "pet": pet,
         "direction": direction,
         "stage": stage,
         "state": state,
@@ -174,7 +205,7 @@ def build_asset(direction: str, stage: str, state: str, loop: bool,
 
 def idle_delay(header: str, direction: str) -> int:
     match = re.search(r"delay\s+(\d+)\s*мс", header)
-    return int(match.group(1)) if match else IDLE_DELAY_FALLBACK[direction]
+    return int(match.group(1)) if match else IDLE_DELAY_FALLBACK[style_of(direction)]
 
 
 def idle_source(direction: str, stage: str) -> Path:
@@ -182,48 +213,68 @@ def idle_source(direction: str, stage: str) -> Path:
     return staged if staged.exists() else DIRS / direction / "idle.txt"
 
 
-def collect(stage: str, state: str) -> dict:
-    direction = HYBRID[stage]
+def _missing_source(pet: str, direction: str, path: Path) -> str:
+    """Понятное сообщение, если кадров-источника ещё нет (например, кот не нарисован)."""
+    try:
+        rel = path.relative_to(ROOT)
+    except ValueError:
+        rel = path
+    pet_label = "мишки" if pet == "bear" else "кота"
+    return (f"не нашёл кадры {pet_label}: {rel}. "
+            f"Похоже, направление «{direction}» ещё не нарисовано — "
+            f"сначала создай файлы в design/directions/{direction}/.")
+
+
+def collect(pet: str, stage: str, state: str) -> dict:
+    direction = HYBRID[pet][stage]
+    fx = fx_chars(direction)
     if state == "idle":
         path = idle_source(direction, stage)
+        if not path.is_file():
+            raise SystemExit(_missing_source(pet, direction, path))
         header, sections = parse_sections(path.read_text(encoding="utf-8"))
-        frames_rows = [strip_body(lines) for _, lines in sections]
+        frames_rows = [strip_body(lines, fx) for _, lines in sections]
         if not frames_rows or any(not f for f in frames_rows):
             raise SystemExit(f"{path}: полоса idle пуста после вычитания fx/тени")
         delay = idle_delay(header, direction)
-        return build_asset(direction, stage, state, True, frames_rows,
+        return build_asset(pet, direction, stage, state, True, frames_rows,
                            [delay] * len(frames_rows))
     path = DIRS / direction / "static.txt"
+    if not path.is_file():
+        raise SystemExit(_missing_source(pet, direction, path))
     _, sections = parse_sections(path.read_text(encoding="utf-8"))
     wanted = f"{stage} · {state}"
     for label, lines in sections:
         if label == wanted:
-            body = strip_body(lines)
+            body = strip_body(lines, fx)
             if not body:
                 raise SystemExit(f"{path} [{label}]: кадр пуст после вычитания fx/тени")
-            return build_asset(direction, stage, state, False, [body],
+            return build_asset(pet, direction, stage, state, False, [body],
                                [STATE_DELAY[state]])
     raise SystemExit(f"{path}: секция «{wanted}» не найдена")
 
 
 def main() -> int:
     ap = argparse.ArgumentParser(description="txt → teddy-cel для гибрида TEDDY")
+    ap.add_argument("--pet", choices=PETS, default=PET_DEFAULT,
+                    help="питомец: bear (мишка) или cat (кот)")
     ap.add_argument("--stage", choices=STAGES, help="собрать только одну стадию")
     ap.add_argument("--state", choices=STATES, help="собрать только одно состояние")
     ap.add_argument("--dry-run", action="store_true", help="не писать файлы")
     args = ap.parse_args()
 
+    out = out_dir(args.pet)
     stages = [args.stage] if args.stage else list(STAGES)
     states = [args.state] if args.state else list(STATES)
 
     written = 0
     for stage in stages:
         for state in states:
-            asset = collect(stage, state)
+            asset = collect(args.pet, stage, state)
             grid = asset["grid"]
             payload = json.dumps(asset, ensure_ascii=False,
                                  separators=(",", ":")) + "\n"
-            target = OUT / stage / f"{state}.cel.json"
+            target = out / stage / f"{state}.cel.json"
             if args.dry_run:
                 print(f"plan: {target.relative_to(ROOT)} "
                       f"({len(asset['frames'])} кадр(ов), {grid['w']}×{grid['h']}, "

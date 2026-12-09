@@ -38,12 +38,19 @@ WHITELIST = set(
     "()[]\\/=?.!<>:'`|_"
 )
 
-# Грубые цвета направлений: truecolor, 256, 16
+# Грубые цвета направлений: truecolor, 256, 16.
+# cat-A/B/C — направления второго питомца (кот); цвета нарочно отличны от мишки.
 TIER_COLOR = {
     "A": ("#E8C79E", 223, 33),
     "B": ("#22D3EE", 45, 36),
     "C": ("#D8CDEB", 189, 35),
+    "cat-A": ("#F4A261", 215, 33),
+    "cat-B": ("#A7F3D0", 158, 36),
+    "cat-C": ("#C084FC", 141, 35),
 }
+
+# Известные направления: мишка (A/B/C) и кот (cat-A/B/C).
+KNOWN_DIRS = ("A", "B", "C", "cat-A", "cat-B", "cat-C")
 
 TIERS = ("truecolor", "256", "16", "mono")
 
@@ -124,11 +131,48 @@ def colorize(lines: list[str], direction: str, tier: str) -> str:
     return "\n".join(f"{code}{line}{reset}" for line in lines)
 
 
+def _check_frame_limits(direction: str, name: str, frames, problems: list[str]) -> None:
+    """Лимиты размера (≤ MAX_W×MAX_H) и whitelist символов для кадров файла."""
+    for label, lines in frames:
+        w = max((len(l) for l in lines), default=0)
+        h = len(lines)
+        if w > MAX_W:
+            problems.append(f"{direction}/{name} [{label}]: ширина {w} > {MAX_W}")
+        if h > MAX_H:
+            problems.append(f"{direction}/{name} [{label}]: высота {h} > {MAX_H}")
+        for li, line in enumerate(lines):
+            bad = sorted(set(line) - WHITELIST)
+            if bad:
+                problems.append(
+                    f"{direction}/{name} [{label}]: строка {li + 1}: "
+                    f"неутверждённые символы {' '.join(bad)}"
+                )
+
+
+def _check_idle_strip(direction: str, name: str, frames, problems: list[str]) -> None:
+    """Правила idle-полосы: 4–8 кадров и равные W/H внутри полосы."""
+    if not (4 <= len(frames) <= 8):
+        problems.append(f"{direction}/{name}: {len(frames)} кадров (нужно 4–8)")
+    # Внутри idle-полосы размеры кадров обязаны совпадать (без дрожания).
+    widths = [max((len(l) for l in lines), default=0) for _, lines in frames]
+    heights = [len(lines) for _, lines in frames]
+    if len(set(widths)) > 1:
+        problems.append(f"{direction}/{name}: ширины кадров различаются {widths}")
+    if len(set(heights)) > 1:
+        problems.append(f"{direction}/{name}: высоты кадров различаются {heights}")
+
+
 def check_direction(direction: str) -> list[str]:
-    """Валидация статичных кадров и idle-полосы направления."""
+    """Валидация статичных кадров и idle-полос направления.
+
+    Обязательны ``static.txt`` и ``idle.txt``. Дополнительно (если существуют)
+    валидируются staged-полосы ``idle-<stage>.txt`` (baby/teen/cryptic) по тем
+    же правилам, что и ``idle.txt``; отсутствие такого файла — не ошибка.
+    """
     problems: list[str] = []
+    base = DIRS / direction
     for name in ("static.txt", "idle.txt"):
-        path = DIRS / direction / name
+        path = base / name
         if not path.exists():
             problems.append(f"{direction}/{name}: файл отсутствует")
             continue
@@ -136,35 +180,22 @@ def check_direction(direction: str) -> list[str]:
         if not frames:
             problems.append(f"{direction}/{name}: кадры не найдены")
             continue
-        if name == "idle.txt" and not (4 <= len(frames) <= 8):
-            problems.append(f"{direction}/idle.txt: {len(frames)} кадров (нужно 4–8)")
         if name == "idle.txt":
-            # Внутри idle-полосы размеры кадров обязаны совпадать (без дрожания).
-            widths, heights = [], []
-            for label, lines in frames:
-                widths.append(max((len(l) for l in lines), default=0))
-                heights.append(len(lines))
-            if len(set(widths)) > 1:
-                problems.append(f"{direction}/{name}: ширины кадров различаются {widths}")
-            if len(set(heights)) > 1:
-                problems.append(f"{direction}/{name}: высоты кадров различаются {heights}")
-        else:
-            # static.txt смешивает стадии и состояния — там размеры законно разные.
-            widths, heights = [], []
-        for label, lines in frames:
-            w = max((len(l) for l in lines), default=0)
-            h = len(lines)
-            if w > MAX_W:
-                problems.append(f"{direction}/{name} [{label}]: ширина {w} > {MAX_W}")
-            if h > MAX_H:
-                problems.append(f"{direction}/{name} [{label}]: высота {h} > {MAX_H}")
-            for li, line in enumerate(lines):
-                bad = sorted(set(line) - WHITELIST)
-                if bad:
-                    problems.append(
-                        f"{direction}/{name} [{label}]: строка {li + 1}: "
-                        f"неутверждённые символы {' '.join(bad)}"
-                    )
+            _check_idle_strip(direction, name, frames, problems)
+        _check_frame_limits(direction, name, frames, problems)
+
+    # Staged idle-полосы: валидируем только существующие (нет файла — не ошибка).
+    for stage in ("baby", "teen", "cryptic"):
+        name = f"idle-{stage}.txt"
+        path = base / name
+        if not path.exists():
+            continue
+        _, frames = parse_frames(path)
+        if not frames:
+            problems.append(f"{direction}/{name}: кадры не найдены")
+            continue
+        _check_idle_strip(direction, name, frames, problems)
+        _check_frame_limits(direction, name, frames, problems)
     return problems
 
 
@@ -203,10 +234,10 @@ def show_static(frames, tier, direction) -> None:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description="Превью ASCII-кадров TEDDY")
-    ap.add_argument("--dir", choices=["A", "B", "C", "all"], default="A")
+    ap.add_argument("--dir", choices=[*KNOWN_DIRS, "all"], default="A")
     ap.add_argument("--idle", action="store_true", help="проиграть idle-полосу")
     ap.add_argument("--static", action="store_true", help="показать статичные кадры")
-    ap.add_argument("--stage", choices=["baby", "teen", "cryptic"], help="фильтр для --static")
+    ap.add_argument("--stage", choices=["baby", "teen", "cryptic"], help="стадия: фильтр для --static, выбор idle-<stage>.txt для --idle")
     ap.add_argument("--check", action="store_true", help="валидация кадров")
     tiers = ap.add_mutually_exclusive_group()
     tiers.add_argument(
@@ -241,7 +272,11 @@ def main() -> int:
     ap.add_argument("--force", action="store_true", help="играть без tty")
     args = ap.parse_args()
 
-    directions = ["A", "B", "C"] if args.dir == "all" else [args.dir]
+    directions = (
+        [d for d in KNOWN_DIRS if (DIRS / d).is_dir()]
+        if args.dir == "all"
+        else [args.dir]
+    )
     exit_code = 0
 
     if args.check:
@@ -272,8 +307,16 @@ def main() -> int:
             print(f"### Направление {direction} — статичные кадры")
             show_static(frames, tier, direction)
         else:
-            header, frames = parse_frames(DIRS / direction / "idle.txt")
-            print(f"### Направление {direction} — idle-полоса\n{header}")
+            # Staged-полоса: если задан --stage и есть idle-<stage>.txt — читаем
+            # её; иначе (и без --stage) — idle.txt.
+            idle_name = "idle.txt"
+            if args.stage:
+                staged = DIRS / direction / f"idle-{args.stage}.txt"
+                if staged.exists():
+                    idle_name = f"idle-{args.stage}.txt"
+            header, frames = parse_frames(DIRS / direction / idle_name)
+            note = "" if idle_name == "idle.txt" else f" ({idle_name})"
+            print(f"### Направление {direction} — idle-полоса{note}\n{header}")
             base = 0.32
             play(frames, tier, direction, base / max(args.speed, 0.1), args.force)
 
