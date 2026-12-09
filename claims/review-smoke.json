@@ -1,0 +1,14 @@
+{
+  "task_id": "review-smoke",
+  "owner": "orchestrator",
+  "pc_id": "orchestrator",
+  "branch": "agent/orchestrator/review-smoke",
+  "started_at": "2026-12-09T08:01:05Z",
+  "heartbeat_at": "2026-12-09T08:01:05Z",
+  "ttl_seconds": 300,
+  "head": null,
+  "head_branch": null,
+  "progress": "",
+  "prev_owners": [],
+  "note": ""
+}
