@@ -1,8 +1,16 @@
 name: TEDDY Docs
 
-# Только ручной запуск: Actions → TEDDY Docs → Run workflow.
-# Автоматической публикации при коммитах и merge нет.
+# Публикация при изменениях сайта в master и ручной запуск:
+# Actions → TEDDY Docs → Run workflow.
 on:
+  push:
+    branches: [master]
+    paths:
+      - "docs/**"
+      - "tools/build_docs.py"
+      - "LICENSE"
+      - "LICENSE-CONTENT"
+      - ".github/workflows/pages.yml"
   workflow_dispatch:
 
 permissions:

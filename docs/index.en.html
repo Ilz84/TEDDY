@@ -27,7 +27,7 @@
   /* Dedicated stack for the ASCII art: glyphs ◉ ω ▔▓▒▂ are missing in some
      monospace fonts, and per-glyph fallback substitution breaks column
      alignment. This stack only lists fonts that cover the block glyphs. */
-  --pet-mono: "Cascadia Mono", "JetBrains Mono", "Fira Mono", Menlo, "DejaVu Sans Mono", "Courier New", monospace;
+  --pet-mono: "Cascadia Mono", Consolas, "JetBrains Mono", "Fira Mono", Menlo, "DejaVu Sans Mono", "Courier New", monospace;
 }
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
@@ -175,21 +175,28 @@ h1 { font-size: clamp(1.7rem, 4.6vw, 2.7rem); margin: 0 0 16px; }
 .term-body .prompt { font-size: 0.85rem; color: var(--fur-dark); margin: 0 0 10px; }
 .term-body .prompt .p { color: var(--cyan); }
 .pet-pre {
-  margin: 0;
+  margin: 0 auto;
   font-family: var(--pet-mono);
   font-size: 15px;
   line-height: 1.25;
   color: var(--fur);
-  min-height: 9.5em;      /* 7 pet lines + stage caption */
-  /* strictly left-aligned: centering hides differing line widths per frame */
+  /* fixed "canvas" sized to a frame: width = max frame line width (11 chars),
+     height = max frame height (7 lines × 1.25). Measured from STAGES in this file. */
+  width: 11ch;
+  max-width: 100%;
+  height: 8.75em;
+  /* every frame is centered as a whole block inside the same canvas:
+     switching stages never moves the pet on X or Y */
+  display: grid;
+  place-items: center;
+  /* glyphs inside a frame stay an indivisible character grid from its left edge */
   text-align: left;
-  /* each frame is an indivisible character grid */
   white-space: pre;
   letter-spacing: 0;
   font-variant-ligatures: none;
   font-feature-settings: normal;
   font-synthesis: none;
-  overflow-x: auto;       /* narrow screens: scroll instead of wrapping */
+  overflow-x: auto;       /* narrow screens: scroll instead of wrapping, no clipping */
 }
 .pet-stage {
   font-size: 0.8rem; color: var(--cyan);

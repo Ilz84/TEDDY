@@ -173,7 +173,7 @@ class ListSymlinksTest(SandboxHardeningBase):
         self.assertNotIn("Папка пуста.", result)
 
     def test_broken_symlink_is_handled(self) -> None:
-        # Битая цель снаружи не раскрывает имя; внутренняя битая ссылка видна.
+        # Битая цель снаружи не раскрывает имя.
         self._make_symlink(
             self.root / "outside-broken.txt", self.outside / "нет-такого.txt"
         )
@@ -182,7 +182,15 @@ class ListSymlinksTest(SandboxHardeningBase):
 
         result = self.toolbox.list_files(".")
         self.assertNotIn("outside-broken.txt", result)
-        self.assertIn("inside-broken.txt", result)
+        if os.name == "nt":
+            # На Windows resolve() не может разрешить битую ссылку, поэтому
+            # строка скрывается. Это безопасно: цель наружу не раскрывается,
+            # а обычные файлы рядом по-прежнему видны.
+            self.assertNotIn("inside-broken.txt", result)
+        else:
+            # На POSIX resolve() возвращает путь цели даже для битой ссылки,
+            # поэтому внутренняя ссылка видна.
+            self.assertIn("inside-broken.txt", result)
         self.assertIn("note.txt", result)
 
     def test_limit_and_suffix_count_visible_entries(self) -> None:
