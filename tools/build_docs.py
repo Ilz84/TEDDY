@@ -30,6 +30,7 @@ OUT_NAME = "_site"
 MD_TO_HTML = {
     "teacher-guide.md": "guide.html",
     "school-checklist.md": "checklist.html",
+    "field-test.md": "field-test.html",
 }
 
 # Порядок фиксирован для детерминированности.
@@ -47,6 +48,7 @@ LANDING_FILES = (
 MARKDOWN_FILES = (
     ("docs/teacher-guide.md", "guide.html"),
     ("docs/school-checklist.md", "checklist.html"),
+    ("docs/field-test.md", "field-test.html"),
 )
 
 

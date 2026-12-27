@@ -23,6 +23,7 @@ EXPECTED_FILES = {
     "index.en.html",
     "guide.html",
     "checklist.html",
+    "field-test.html",
     "screenshot.svg",
     "teddy-pet-mono.woff2",
     "teddy-pet-mono.LICENSE.txt",
@@ -75,7 +76,13 @@ class DocsBuildTest(unittest.TestCase):
         self.assertIn('<input type="checkbox" disabled>', checklist)
 
     def test_no_markdown_or_parent_license_links(self) -> None:
-        for name in ("index.html", "index.en.html", "guide.html", "checklist.html"):
+        for name in (
+            "index.html",
+            "index.en.html",
+            "guide.html",
+            "checklist.html",
+            "field-test.html",
+        ):
             text = self.read(name)
             self.assertNotIn("../LICENSE", text)
             for href in re.findall(r'href="([^"]+)"', text):

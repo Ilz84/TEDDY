@@ -77,8 +77,8 @@ python design/tools/preview.py --check
 Все команды должны завершиться без ошибок. Если что-то падает — приложи вывод
 к issue или PR.
 
-Репозиторий пока приватный. Если ссылка не открывается, попроси доступ у
-владельца (`Ilz84`) и не публикуй ссылку на закрытый код без разрешения.
+Репозиторий публичный: ссылки, Release и Issues открываются всем. Не выкладывай
+в issues и pull request ключи, `config.json` и чужие личные данные.
 
 ## Правила кода
 
@@ -165,7 +165,8 @@ python design/tools/preview.py --dir all --check
   зависшей задачи с сохранением истории, `release` — после merge, `reap` — ручная уборка.
 - **Новый ПК** — один раз: `git config core.hooksPath .githooks`. Локальный хук
   `.githooks/pre-push` запрещает force-push и удаление `master`/`claims`
-  (GitHub branch protection на приватном репо без платного плана недоступен).
+  (GitHub branch protection пока не включён, хотя после публикации репо
+  доступен бесплатно).
 - Полный протокол: [`AGENT_TEAM_PROMPT.md`](AGENT_TEAM_PROMPT.md) §6–§6.7 и
   [`claims/README.md`](claims/README.md).
 
