@@ -67,3 +67,10 @@
   Новый `tests/test_cat_pet.py`: 18 cel, палитра, fallback, рендер cryptic,
   doctor 18/18, онбординг. Врата: selftest 25/25, unittest **289 OK**
   (18 skipped), doctor OK.
+
+## Завершение
+
+- **Squash-merge в master (2026-12-27).** `8be264c` «второй питомец «кот» —
+  арт G0–G5 и онбординг»; ветка `agent/pc1/pet-cat` удалена (remote и
+  локально), claim `pet-cat` освобождён. Запись в CHANGELOG — отдельным
+  docs-шагом. Итог: кот доступен новым профилям при онбординге (выбор 2).
