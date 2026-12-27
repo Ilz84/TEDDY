@@ -4,11 +4,11 @@
   "pc_id": "elwin-tan",
   "branch": "agent/pc1/pet-cat",
   "started_at": "2026-12-27T13:02:59Z",
-  "heartbeat_at": "2026-12-27T14:03:09Z",
+  "heartbeat_at": "2026-12-27T14:16:54Z",
   "ttl_seconds": 1800,
-  "head": "cd04a249ba34bb81224f1b4a3ffa4c784d28135e",
+  "head": "a7db70ad0fffcd8411f3b144b6c8f850e8d916c7",
   "head_branch": "agent/pc1/pet-cat",
-  "progress": "G2/G3 APPROVE; 18 cel кота; G4 fallback готов (16/mono/ascii). EYE #7A5C3E + bg ACCENT (как у мишки), bg не пропадает при мигании; head cd04a24",
+  "progress": "G4 APPROVE (a7db70a). G5: 18 cel прогнаны truecolor/256/16/mono/ascii, bear diff пуст; ждёт подписи",
   "prev_owners": [
     "pc1"
   ],
