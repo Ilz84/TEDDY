@@ -4,11 +4,11 @@
   "pc_id": "elwin-tan",
   "branch": "agent/pc1/pet-cat",
   "started_at": "2026-12-27T13:02:59Z",
-  "heartbeat_at": "2026-12-27T13:07:18Z",
+  "heartbeat_at": "2026-12-27T13:07:54Z",
   "ttl_seconds": 1800,
-  "head": "0579ed3ec2aa87bb3b56614a7e78379c5f0931c5",
+  "head": "6a7c23da5e70f23ea55dd2d9b77907896afcdbfe",
   "head_branch": "agent/pc1/pet-cat",
-  "progress": "G2-кандидат: дорисована cat-C/idle-cryptic.txt (6 кадров, 20x10, цикл 1800 мс), ACCENT на третьем глазу; чинён вырез правого уха в txt2cel; ветка 0579ed3; жду решение арт-директора",
+  "progress": "G2-кандидат (6a7c23d): idle-cryptic 6 кадров 20x10, ACCENT на третьем глазу; починен вырез правого уха и ACCENT для статики кота; жду решение арт-директора",
   "prev_owners": [
     "pc1"
   ],
