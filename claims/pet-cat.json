@@ -4,11 +4,11 @@
   "pc_id": "elwin-tan",
   "branch": "agent/pc1/pet-cat",
   "started_at": "2026-12-27T13:02:59Z",
-  "heartbeat_at": "2026-12-27T14:16:54Z",
+  "heartbeat_at": "2026-12-27T14:56:53Z",
   "ttl_seconds": 1800,
-  "head": "a7db70ad0fffcd8411f3b144b6c8f850e8d916c7",
+  "head": "17d9f8a1f1dd18f13ac2a5b5bbe452eb69bf517b",
   "head_branch": "agent/pc1/pet-cat",
-  "progress": "G4 APPROVE (a7db70a). G5: 18 cel прогнаны truecolor/256/16/mono/ascii, bear diff пуст; ждёт подписи",
+  "progress": "G0-G5 APPROVE; кот merged с master (17d9f8a); врата зелёные (25/25, 281 OK); начинаю интеграцию: PET_KINDS, онбординг, доки, тесты",
   "prev_owners": [
     "pc1"
   ],
