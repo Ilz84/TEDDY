@@ -124,6 +124,10 @@ def _make_pet(config: dict, state: State) -> Pet:
     )
 
 
+_PET_CHOICES = {"1": "bear", "2": "cat", "3": "fox"}
+_READY_PETS = frozenset({"bear", "cat"})
+
+
 def _ensure_pet_identity(root: Path, config: dict) -> dict:
     """Первый запуск: спросить имя и вид питомца, сохранить в config.json."""
     persona = _persona(config)
@@ -144,9 +148,11 @@ def _ensure_pet_identity(root: Path, config: dict) -> dict:
             choice = ui.ask(i18n.tr("start.pet.choose")).strip() or "1"
         except (EOFError, KeyboardInterrupt):
             choice = "1"
-        if choice != "1":
+        kind = _PET_CHOICES.get(choice)
+        if kind not in _READY_PETS:
             ui.info(i18n.tr("start.pet.not_ready"))
-        config["pet_kind"] = "bear"
+            kind = "bear"
+        config["pet_kind"] = kind
         changed = True
 
     if changed:

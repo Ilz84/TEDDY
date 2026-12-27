@@ -19,6 +19,7 @@
     python design/tools/validate_cel.py --render mono       # тест силуэта
     python design/tools/validate_cel.py --render truecolor  # превью с палитрой
     python design/tools/validate_cel.py --render 256 --stage cryptic
+    python design/tools/validate_cel.py --render mono --fallback  # худший терминал (G4)
 """
 
 from __future__ import annotations
@@ -29,7 +30,17 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_DIR = ROOT / "assets" / "pets" / "bear"
+PETS = ("bear", "cat", "fox")
+DEFAULT_PET = "bear"
+
+
+def default_dir(pet: str = DEFAULT_PET) -> Path:
+    """Каталог ассетов питомца: assets/pets/<pet>."""
+    return ROOT / "assets" / "pets" / pet
+
+
+def palette_path(pet: str = DEFAULT_PET) -> Path:
+    return default_dir(pet) / "palette.json"
 
 STAGES = {"baby", "teen", "cryptic"}
 STATES = {"idle", "think", "tool", "success", "error", "levelup"}
@@ -47,16 +58,49 @@ WHITELIST = set(
 )
 
 
-def load_palette(kind: str = "bear") -> dict:
-    palette_path = ROOT / "assets" / "pets" / kind / "palette.json"
+def load_fallback_map(pet: str = DEFAULT_PET) -> dict[str, str]:
+    path = default_dir(pet) / "meta.json"
     try:
-        data = json.loads(palette_path.read_text(encoding="utf-8"))
+        meta = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
-        raise SystemExit(f"palette.json недоступна ({palette_path}): {exc}")
+        raise SystemExit(f"meta.json недоступна ({path}): {exc}")
+    mapping = (meta.get("fallback") or {}).get("map")
+    if not isinstance(mapping, dict):
+        raise SystemExit(f"meta.json: нет fallback.map ({path})")
+    return {str(k): str(v) for k, v in mapping.items()}
+
+
+def load_palette(pet: str = DEFAULT_PET) -> dict:
+    path = palette_path(pet)
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise SystemExit(f"palette.json недоступна ({path}): {exc}")
     tokens = data.get("tokens")
     if not isinstance(tokens, dict) or not tokens:
         raise SystemExit(f"palette.json: нет непустого словаря tokens")
     return tokens
+
+
+def detect_pet(path: Path, fallback: str = DEFAULT_PET) -> str:
+    """Питомец файла: из поля pet, иначе из пути assets/pets/<pet>/…, иначе fallback.
+
+    Неизвестный ``pet`` не возвращаем — оставляем его проверке check_file,
+    чтобы ошибка была внятной; для палитры берём пет-по-умолчанию.
+    """
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        pet = data.get("pet")
+        if pet in PETS:
+            return pet
+    except (OSError, json.JSONDecodeError):
+        pass
+    parts = path.resolve().parts
+    if "pets" in parts:
+        idx = parts.index("pets")
+        if idx + 1 < len(parts) and parts[idx + 1] in PETS:
+            return parts[idx + 1]
+    return fallback
 
 
 def display_path(path: Path) -> str:
@@ -66,7 +110,7 @@ def display_path(path: Path) -> str:
         return str(path)
 
 
-def check_file(path: Path, tokens: dict, kind: str = "bear") -> tuple[list[str], list[str]]:
+def check_file(path: Path, tokens: dict) -> tuple[list[str], list[str]]:
     """Вернуть (ошибки, предупреждения)."""
     errors: list[str] = []
     warnings: list[str] = []
@@ -83,8 +127,8 @@ def check_file(path: Path, tokens: dict, kind: str = "bear") -> tuple[list[str],
         errors.append(f"{rel}: format={data.get('format')!r}, ожидается \"teddy-cel\"")
     if data.get("version") != 1:
         errors.append(f"{rel}: version={data.get('version')!r}, ожидается 1")
-    if data.get("pet") != kind:
-        errors.append(f"{rel}: pet={data.get('pet')!r}, ожидается \"{kind}\"")
+    if data.get("pet") not in PETS:
+        errors.append(f"{rel}: pet={data.get('pet')!r}, ожидается один из {sorted(PETS)}")
     if data.get("stage") not in STAGES:
         errors.append(f"{rel}: stage={data.get('stage')!r} вне {sorted(STAGES)}")
     if data.get("state") not in STATES:
@@ -167,19 +211,22 @@ def effective_spec(tokens: dict, token: str, stage: str) -> dict:
     return {**spec, **override} if override else spec
 
 
-def sgr(spec: dict, tier: str) -> str:
+def sgr(spec: dict, tier: str, bg: bool = False) -> str:
     if tier == "truecolor":
         hexcol = spec["truecolor"]
         r, g, b = (int(hexcol[i:i + 2], 16) for i in (1, 3, 5))
-        return f"\x1b[38;2;{r};{g};{b}m"
+        return f"\x1b[{48 if bg else 38};2;{r};{g};{b}m"
     if tier == "256":
-        return f"\x1b[38;5;{spec['x256']}m"
+        return f"\x1b[{48 if bg else 38};5;{spec['x256']}m"
     if tier == "16":
-        return f"\x1b[{spec['ansi16']}m"
+        base = int(spec["ansi16"])
+        return f"\x1b[{base + (10 if bg else 0)}m"
     return ""
 
 
-def render(path: Path, tokens: dict, tier: str) -> None:
+def render(path: Path, tokens: dict, tier: str,
+           chmap: dict[str, str] | None = None) -> None:
+    chmap = chmap or {}
     data = json.loads(path.read_text(encoding="utf-8"))
     stage, state = data["stage"], data["state"]
     w, h = data["grid"]["w"], data["grid"]["h"]
@@ -192,17 +239,23 @@ def render(path: Path, tokens: dict, tier: str) -> None:
         for z in frame.get("fg", []):
             for y in range(z["y"], min(z["y"] + z["h"], h)):
                 for x in range(z["x"], min(z["x"] + z["w"], w)):
-                    canvas[y][x] = z["t"]
+                    canvas[y][x] = (z["t"], z.get("bg"))
         print(f"--- кадр {i} (d={frame.get('d')} мс) ---")
         for y, row in enumerate(frame["rows"]):
             line, cur = "", None
             for x, ch in enumerate(row):
-                token = canvas[y][x] if x < w else None
-                if token != cur:
-                    line += reset + (sgr(effective_spec(tokens, token, stage), tier)
-                                     if token else "")
-                    cur = token
-                line += ch
+                zone = canvas[y][x] if x < w else None
+                if zone and not zone[0]:
+                    zone = None
+                if zone != cur:
+                    line += reset
+                    if zone:
+                        line += sgr(effective_spec(tokens, zone[0], stage), tier)
+                        if zone[1]:
+                            line += sgr(effective_spec(tokens, zone[1], stage),
+                                        tier, bg=True)
+                    cur = zone
+                line += chmap.get(ch, ch)
             print(line + (reset if cur else ""))
     print()
 
@@ -214,12 +267,13 @@ def main() -> int:
     ap.add_argument("--render", choices=["mono", "16", "256", "truecolor"],
                     help="после валидации показать превью ассетов")
     ap.add_argument("--stage", choices=sorted(STAGES), help="фильтр превью по стадии")
+    ap.add_argument("--pet", choices=sorted(PETS), default=DEFAULT_PET,
+                    help="питомец для поиска по умолчанию (файлы определяют сами)")
+    ap.add_argument("--fallback", action="store_true",
+                    help="ascii-fallback: применить fallback.map из meta.json (G4)")
     args = ap.parse_args()
 
     if args.paths:
-        base = args.paths[0]
-        kind = base.name if base.is_dir() else "bear"
-        tokens = load_palette(kind)
         targets = []
         for p in args.paths:
             if p.is_dir():
@@ -227,18 +281,27 @@ def main() -> int:
             elif p.suffix == ".json":
                 targets.append(p)
         targets = sorted(targets)
+        where = "указанных путях"
     else:
-        kind = "bear"
-        tokens = load_palette(kind)
-        targets = sorted(DEFAULT_DIR.rglob("*.cel.json"))
+        targets = sorted(default_dir(args.pet).rglob("*.cel.json"))
+        where = default_dir(args.pet)
     if not targets:
-        print(f"нет .cel.json в указанных путях")
+        print(f"нет .cel.json в {where}")
         return 1
+
+    # Палитры кэшируем по питомцу: файлы могут принадлежать разным питомцам.
+    palettes: dict[str, dict] = {}
+
+    def tokens_for(path: Path) -> dict:
+        pet = detect_pet(path, args.pet)
+        if pet not in palettes:
+            palettes[pet] = load_palette(pet)
+        return palettes[pet]
 
     total_errors: list[str] = []
     total_warnings: list[str] = []
     for path in targets:
-        errors, warnings = check_file(path, tokens, kind)
+        errors, warnings = check_file(path, tokens_for(path))
         total_errors.extend(errors)
         total_warnings.extend(warnings)
 
@@ -252,13 +315,18 @@ def main() -> int:
     print(f"итог: OK ({len(targets)} файлов, {len(total_warnings)} предупреждений)")
 
     if args.render:
+        maps: dict[str, dict[str, str]] = {}
         for path in targets:
             data = json.loads(path.read_text(encoding="utf-8"))
             if args.stage and data.get("stage") != args.stage:
                 continue
-            render(path, tokens, args.render)
+            pet = detect_pet(path, args.pet)
+            if args.fallback and pet not in maps:
+                maps[pet] = load_fallback_map(pet)
+            render(path, tokens_for(path), args.render, maps.get(pet))
     return 0
 
 
 if __name__ == "__main__":
     sys.exit(main())
+

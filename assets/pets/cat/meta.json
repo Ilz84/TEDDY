@@ -1,0 +1,153 @@
+{
+  "pet": "cat",
+  "format": "teddy-cel",
+  "version": 1,
+  "asset_root": "assets/pets/cat",
+  "file_pattern": "{stage}/{state}.cel.json",
+  "states": ["idle", "think", "tool", "success", "error", "levelup"],
+  "hybrid": {
+    "baby": "cat-A",
+    "teen": "cat-A",
+    "cryptic": "cat-C",
+    "fx_spirit": "B",
+    "decision": "Арт-директор (G0, 2026-12-09) выбрал гибрид для кота: тело baby/teen — cat-A «Плюш» (молочный плюш █▓▒░, шов и пуговка, ушки ╱▔╲, хвост ⌒, усы ╌); тело cryptic — cat-C «Cursed-cute» (зефирный кот-дух, оплывающий контур ⌒, третий глаз ◉, оторванная тень ░). Логика повторяет гибрид мишки (A + C). Искры/эффекты рисует движок (слой fx) в духе B «Техно-неон» — параметры ниже.",
+    "sources": {
+      "baby": "design/directions/cat-A/static.txt (секции baby·*), design/directions/cat-A/idle.txt",
+      "teen": "design/directions/cat-A/static.txt (секции teen·*), design/directions/cat-A/idle-teen.txt",
+      "cryptic": "design/directions/cat-C/static.txt (секции cryptic·*), design/directions/cat-C/idle-cryptic.txt"
+    }
+  },
+  "stages": [
+    {
+      "id": "baby",
+      "levels": [0, 2],
+      "direction": "cat-A",
+      "silhouette": "плюшевый комок-котёнок, голова = тело, ушки ╱▔╲, хвостик ⌒",
+      "eyes": "◉ ◉, мигание = 1 кадр",
+      "grid_max_rows": 6
+    },
+    {
+      "id": "teen",
+      "levels": [3, 5],
+      "direction": "cat-A",
+      "silhouette": "голова + туловище + шарф ▛▀▀▀▀▜ (ACCENT), усы ╌╌╌, полоски (FUR_DARK), хвост ⌒",
+      "eyes": "◉ ◉ + шарф как аксессуар",
+      "grid_max_rows": 8
+    },
+    {
+      "id": "cryptic",
+      "levels": [6, null],
+      "direction": "cat-C",
+      "silhouette": "парящий кот-дух, оплывающий контур ⌒, третий глаз ◉ по центру (ACCENT), капли ˙, оторванная тень ░",
+      "eyes": "мигают по одному, никогда вместе; третий глаз — единственное яркое пятно",
+      "grid_max_rows": 10
+    }
+  ],
+  "fx": {
+    "comment": "Эффекты рисует движок (слой fx поверх body, asset-format.md §2). Характер — тот же B «Техно-неон», что у мишки: неоновая аура, резкие сигналы. Токены fx не входят в palette.json тела — движок держит их отдельно; cryptic-искра намеренно офф-палитровая (art-bible §5).",
+    "palette": {
+      "spark": {
+        "truecolor": "#67E8F9",
+        "x256": 81,
+        "ansi16": "96",
+        "note": "неоновая искра/аура в духе B AURA"
+      },
+      "garland": {
+        "truecolor": "#FDE047",
+        "x256": 226,
+        "ansi16": "93",
+        "note": "гирлянда-«чек», в духе B EYE (LED)"
+      },
+      "signal": {
+        "truecolor": "#F472B6",
+        "x256": 207,
+        "ansi16": "95",
+        "note": "сигнал/восклицание — B ACCENT"
+      }
+    },
+    "rules": {
+      "think": {
+        "chars": ["?", "╱"],
+        "token": "spark",
+        "motion": "? всплывает на 1 клетку за кадр, живёт 3 кадра; хвост ╱ отстаёт на 1 кадр (инерция эффектов)"
+      },
+      "tool": {
+        "chars": ["[=]", "✦"],
+        "token": "spark",
+        "motion": "[=] у руки; искра ✦ на случайной клетке рядом каждые 3-й кадр"
+      },
+      "success": {
+        "chars": ["✦", "✧"],
+        "token": "spark",
+        "check": { "char": "*", "token": "garland" },
+        "motion": "пара звёзд над головой; финал — 2 тихих кадра"
+      },
+      "error": {
+        "chars": ["?", "!", "░", "▒"],
+        "token": "signal",
+        "motion": "? → !; джиттер ±1 клетка ×3 цикла по 90–110 мс; дизер ░ ▒ ровно на 1 кадр; максимум 2 шумовых символа (правило 12+)"
+      },
+      "levelup": {
+        "chars": ["\\", "✦", "/", "✧"],
+        "token": "spark",
+        "garland": ["✦", "▪", "✦"],
+        "garland_token": "garland",
+        "motion": "столб звёзд растёт снизу вверх, 120 мс × 6 кадров; финал — 2 тихих кадра; teen: шарф развевается на 1 клетку"
+      },
+      "trail": {
+        "ramp": ["▓", "▒", "░", "·"],
+        "color_ramp_tokens": ["ACCENT", "AURA", "SHADOW"],
+        "life": 6,
+        "spawn_stride": { "default": 2, "baby": 1 },
+        "spawn_on": ["state_change", "levelup", "tool"],
+        "max_cells": 64,
+        "mode": "density на truecolor/256, dither на 16/mono",
+        "see": "design/trail-shadow-spec.md §1"
+      },
+      "shadow": {
+        "char": "░",
+        "token": "SHADOW",
+        "width": { "baby": 5, "teen": 7, "cryptic": 9 },
+        "dx": 1,
+        "breathing": {
+          "baby": "статична",
+          "teen": "±1 клетка ширины, период idle-цикла, в фазе с вдохом",
+          "cryptic": "±2 клетки + рябь ░ ░ ░, период 2.6 с, фаза сдвинута на 90°"
+        },
+        "see": "design/trail-shadow-spec.md §2"
+      }
+    },
+    "cryptic_anomaly": {
+      "rule": "на стадии cryptic случайная искра берёт токен stage_overrides.ACCENT из palette.json (#9FF0D2) — офф-палитровая аномалия, единственное яркое пятно кадра",
+      "limit": "один тревожный элемент за раз (art-bible §8)"
+    }
+  },
+  "fallback": {
+    "mode": "ascii",
+    "engine_note": "Включается флагом ассета/настройки \"fallback\": \"ascii\"; движок выбирает набор по ширине шрифта (тестовый вывод █ vs ⌒). Таблица — полная, из asset-format.md §6.",
+    "map": {
+      "⌒": "~",
+      "˚": "o",
+      "˙": ".",
+      "¸": ",",
+      "✕": "x",
+      "∪": "U",
+      "⌄": "-",
+      "◉": "0",
+      "◡": "v",
+      "▪": ".",
+      "▫": ".",
+      "✦": "*",
+      "✧": "+",
+      "▟": "█",
+      "▙": "█",
+      "▛": "█",
+      "▜": "█",
+      "▔": "-",
+      "╌": "-",
+      "╦": "═",
+      "╩": "═"
+    }
+  },
+  "mono_rule": "В mono fg сбрасывается, bg не используется; силуэт обязан читаться блоками █▓▒░ и контуром (ушки ╱▔╲, усы ╌, хвост ⌒) — тест validate_cel.py --render mono обязателен перед аппрувом."
+}

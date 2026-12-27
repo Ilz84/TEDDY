@@ -42,6 +42,7 @@ STAGE_NAMES = {
 
 PET_KINDS = {
     "bear": "мишка",
+    "cat": "кот",
     "fox": "лиса",
 }
 
