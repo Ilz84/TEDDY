@@ -4,11 +4,11 @@
   "pc_id": "elwin-tan",
   "branch": "agent/pc1/pet-cat",
   "started_at": "2026-12-27T13:02:59Z",
-  "heartbeat_at": "2026-12-27T13:02:59Z",
+  "heartbeat_at": "2026-12-27T13:07:18Z",
   "ttl_seconds": 1800,
-  "head": "b86d3fc4eaa14229b193688222d621d8dfeb0908",
+  "head": "0579ed3ec2aa87bb3b56614a7e78379c5f0931c5",
   "head_branch": "agent/pc1/pet-cat",
-  "progress": "G0/G1 APPROVE; ветка запушена b86d3fc (направления cat-A/B/C, pet-aware инструменты, palette/meta кота, idle teen). Осталось: idle-cryptic (G2) -> сборка ассетов -> показ G2 арт-директору.",
+  "progress": "G2-кандидат: дорисована cat-C/idle-cryptic.txt (6 кадров, 20x10, цикл 1800 мс), ACCENT на третьем глазу; чинён вырез правого уха в txt2cel; ветка 0579ed3; жду решение арт-директора",
   "prev_owners": [
     "pc1"
   ],
