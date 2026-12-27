@@ -4,11 +4,11 @@
   "pc_id": "elwin-tan",
   "branch": "agent/pc1/pet-cat",
   "started_at": "2026-12-27T13:02:59Z",
-  "heartbeat_at": "2026-12-27T13:41:25Z",
+  "heartbeat_at": "2026-12-27T13:47:58Z",
   "ttl_seconds": 1800,
-  "head": "f94b92fddd1dbd8de210b9f7fc3c143f645f7cde",
+  "head": "e24e914e4157e767ebe9e633059125e5ad485aea",
   "head_branch": "agent/pc1/pet-cat",
-  "progress": "G2 cat-C APPROVE (f94b92f); показываю вторую половину G2 — cat-A baby/teen idle",
+  "progress": "G2 cat-A APPROVE (e24e914); G2 закрыт полностью; показываю G3 — все состояния на baby/teen/cryptic",
   "prev_owners": [
     "pc1"
   ],
